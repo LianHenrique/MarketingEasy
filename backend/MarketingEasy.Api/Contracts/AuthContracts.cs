@@ -33,3 +33,4 @@ public sealed record RegisterRequest(
 public sealed record LoginRequest(string Email, string Password);
 public sealed record AuthResponse(string Token, DateTime ExpiresAtUtc, UserResponse User);
 public sealed record UserResponse(Guid Id, string Name, string Email, string Role);
+public sealed record ProfileResponse(Guid Id, string Name, string Email, string Role, string? Phone, string? TaxId, string? AddressStreet, string? AddressNumber, string? AddressComplement, string? AddressDistrict, string? AddressCity, string? AddressState, string? AddressPostalCode);

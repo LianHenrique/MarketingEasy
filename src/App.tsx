@@ -42,6 +42,7 @@ export default function App() {
   const [showRegister, setShowRegister] = useState(false);
   const [accountType, setAccountType] = useState<"customer" | "seller">("customer");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [selectedSeller, setSelectedSeller] = useState<SellerInfo | null>(null);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -83,7 +84,24 @@ export default function App() {
     } finally { setSubmitting(false); }
   };
 
-  const seller = selectedProduct ? { ...demoSeller, name: selectedProduct.shop } : demoSeller;
+  const openProductDetails = async (product: Product) => {
+    setSelectedProduct(product);
+    setSelectedSeller({ ...demoSeller, name: product.shop });
+    if (!API_URL) return;
+    try {
+      const response = await fetch(`${API_URL}/api/stores/${product.slug}`);
+      if (!response.ok) return;
+      const data = await response.json();
+      setSelectedSeller({
+        name: data.name || product.shop, description: data.description || demoSeller.description,
+        phone: data.phone || "", whatsapp: data.whatsApp || "", instagram: data.instagramUrl || "",
+        facebook: data.facebookUrl || "", tiktok: data.tikTokUrl || "", website: data.websiteUrl || "",
+        street: data.addressStreet || "", number: data.addressNumber || "", district: data.addressDistrict || "",
+        city: data.addressCity || "", state: data.addressState || "", postalCode: data.addressPostalCode || ""
+      });
+    } catch { /* Keep demo details when the API is unavailable. */ }
+  };
+  const seller = selectedSeller ?? demoSeller;
 
   return (
     <div className="app-shell">
@@ -186,7 +204,7 @@ export default function App() {
           <small className="form-footnote">Você pode navegar e visualizar anúncios sem cadastro.</small>
         </form></section></div>}
 
-      {selectedProduct && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedProduct(null); }}><section className="modal seller-detail-modal"><button className="modal-close" onClick={() => setSelectedProduct(null)} aria-label="Fechar"><X /></button><span className="eyebrow">CONHEÇA QUEM VENDE</span><h2>{seller.name}</h2><p className="modal-intro">{seller.description}</p><div className="seller-detail-address"><MapPin size={18} /><span>{seller.street}, {seller.number} — {seller.district}, {seller.city}/{seller.state}</span></div><div className="seller-contact-row"><Phone size={17} /><span>{seller.phone}</span></div><h3>Encontre a loja nas redes</h3><div className="seller-socials"><a href={seller.whatsapp ? `https://wa.me/${seller.whatsapp}` : "#"} target="_blank" rel="noreferrer"><MessageCircle /> WhatsApp</a><a href={seller.instagram} target="_blank" rel="noreferrer"><Instagram /> Instagram</a><a href={seller.facebook} target="_blank" rel="noreferrer"><Facebook /> Facebook</a><a href={seller.tiktok} target="_blank" rel="noreferrer"><Globe /> TikTok</a>{seller.website && <a href={seller.website} target="_blank" rel="noreferrer"><Globe /> Site</a>}</div><p className="form-footnote">Informações demonstrativas. Os dados reais serão exibidos quando a loja estiver cadastrada e ativa.</p></section></div>}
+      {selectedProduct && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) { setSelectedProduct(null); setSelectedSeller(null); } }}><section className="modal seller-detail-modal"><button className="modal-close" onClick={() => { setSelectedProduct(null); setSelectedSeller(null); }} aria-label="Fechar"><X /></button><span className="eyebrow">CONHEÇA QUEM VENDE</span><h2>{seller.name}</h2><p className="modal-intro">{seller.description}</p><div className="seller-detail-address"><MapPin size={18} /><span>{seller.street}, {seller.number} — {seller.district}, {seller.city}/{seller.state}</span></div><div className="seller-contact-row"><Phone size={17} /><span>{seller.phone}</span></div><h3>Encontre a loja nas redes</h3><div className="seller-socials"><a href={seller.whatsapp ? `https://wa.me/${seller.whatsapp}` : "#"} target="_blank" rel="noreferrer"><MessageCircle /> WhatsApp</a><a href={seller.instagram} target="_blank" rel="noreferrer"><Instagram /> Instagram</a><a href={seller.facebook} target="_blank" rel="noreferrer"><Facebook /> Facebook</a><a href={seller.tiktok} target="_blank" rel="noreferrer"><Globe /> TikTok</a>{seller.website && <a href={seller.website} target="_blank" rel="noreferrer"><Globe /> Site</a>}</div><p className="form-footnote">Informações demonstrativas. Os dados reais serão exibidos quando a loja estiver cadastrada e ativa.</p></section></div>}
     </div>
   );
 }

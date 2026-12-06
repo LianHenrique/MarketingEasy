@@ -114,11 +114,11 @@ public sealed class AuthController(MarketingEasyDbContext db, ITokenService toke
 
     [Authorize]
     [HttpGet("me")]
-    public async Task<ActionResult<UserResponse>> Me()
+    public async Task<ActionResult<ProfileResponse>> Me()
     {
         var id = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         if (!Guid.TryParse(id, out var userId)) return Unauthorized();
         var user = await db.Users.FindAsync(userId);
-        return user is null ? NotFound() : Ok(new UserResponse(user.Id, user.Name, user.Email, user.Role));
+        return user is null ? NotFound() : Ok(new ProfileResponse(user.Id, user.Name, user.Email, user.Role, user.Phone, user.TaxId, user.AddressStreet, user.AddressNumber, user.AddressComplement, user.AddressDistrict, user.AddressCity, user.AddressState, user.AddressPostalCode));
     }
 }

@@ -28,6 +28,7 @@ public sealed class Store
     public string? BillingPostalCode { get; set; }
     public string? BillingAddress { get; set; }
     public string? PaymentPlan { get; set; }
+    public string? PaymentMethod { get; set; }
     public string SubscriptionStatus { get; set; } = "Pending";
     public string? PaymentProviderCustomerId { get; set; }
     public bool IsActive { get; set; } = true;

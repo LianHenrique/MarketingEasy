@@ -4,3 +4,26 @@
 @media(max-width:1050px){.app-shell{padding:0 35px}.main-nav{gap:18px}.hero{gap:30px}.product-image{height:190px}.seller-banner{padding:28px}}
 @media(max-width:760px){.app-shell{padding:0 20px}.topbar{height:72px}.top-actions{margin-left:auto}.notification-button,.login-button{display:none}.top-actions .button-primary{padding:10px 12px;font-size:10px}.mobile-toggle{display:grid}.main-nav{display:none;position:absolute;z-index:10;top:72px;left:0;right:0;background:#fff;padding:18px 22px;border-bottom:1px solid var(--line);box-shadow:0 12px 20px #0000000a}.main-nav.open{display:flex;flex-direction:column;align-items:flex-start}.hero{padding:55px 0 40px;grid-template-columns:1fr;gap:18px}.hero h1{font-size:49px;letter-spacing:-2.8px}.hero-copy>p{font-size:13px}.hero-art{height:290px;max-width:510px;width:100%;margin:auto}.hero-photo-main{height:245px}.hero-photo-small{height:145px}.category-section{padding-top:20px}.section-heading h2{font-size:22px}.product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.product-image{height:180px}.product-info{padding:13px}.product-info h3{font-size:13px}.product-description{font-size:9px}.product-bottom>strong{font-size:14px}.discover-button{font-size:8px;padding:7px}.seller-banner{flex-wrap:wrap;padding:25px;margin-bottom:58px}.seller-banner h2{font-size:21px}.seller-banner>div:nth-child(2){flex:1;min-width:190px}.button-light{margin:5px 0 0 74px}.how-grid{grid-template-columns:1fr;gap:12px}.how-card{padding:22px}.how-section{padding-bottom:55px}.footer{padding:22px 0;flex-wrap:wrap}.footer>span:nth-child(2){order:3;width:100%}}
 @media(max-width:440px){.brand{font-size:17px}.brand-mark{width:34px;height:34px}.brand small{font-size:7px}.top-actions .button-primary{font-size:0;width:38px;height:38px;padding:0}.top-actions .button-primary svg{width:18px}.hero h1{font-size:42px}.hero-search{height:53px}.hero-search input{font-size:10px}.hero-search button{padding:11px 13px}.section-heading.compact{align-items:flex-start}.section-heading.compact h2{font-size:19px}.category-list{gap:7px}.category-chip{padding:9px 11px;font-size:10px}.product-grid{grid-template-columns:1fr 1fr;gap:10px}.product-image{height:145px}.product-info{padding:11px}.product-info h3{font-size:12px}.shop-name{font-size:9px}.product-description{min-height:45px}.product-bottom{align-items:flex-start;gap:5px;flex-direction:column}.discover-button{width:100%;justify-content:center}.product-likes{font-size:8px}.seller-banner{gap:13px}.seller-icon{width:43px;height:43px}.button-light{margin-left:56px}.modal{padding:27px 21px}.form-row{grid-template-columns:1fr}.footer{gap:10px}.footer>span:last-child{margin-left:auto}}
+
+
+/* Cadastro de cliente/lojista e ficha pública do vendedor */
+.product-image{cursor:pointer}
+.register-modal{width:min(100%,680px)}
+.register-modal form h3,.seller-detail-modal h3{font:800 13px Manrope,sans-serif;color:var(--green-dark);margin:12px 0 0;padding-top:12px;border-top:1px solid var(--line)}
+.register-modal form h3 small{font:500 10px 'DM Sans',sans-serif;color:var(--muted)}
+.account-switch{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:5px;background:#f1f4ed;border-radius:10px;margin:0 0 18px}
+.account-switch button{border:0;border-radius:7px;padding:11px;background:transparent;color:#697165;font-size:11px;font-weight:700}
+.account-switch button.active{background:#fff;color:var(--green);box-shadow:0 2px 8px #263b2810}
+.register-modal form{gap:12px}
+.register-modal .form-row{gap:12px}
+.register-modal .secure-note{font-size:10px;line-height:1.6;color:#6c755f;background:#f1f6e9;border-radius:8px;padding:12px;margin:0}
+.register-modal input:required:invalid{box-shadow:none}
+.seller-detail-modal{width:min(100%,500px)}
+.seller-detail-address,.seller-contact-row{display:flex;align-items:flex-start;gap:10px;padding:12px 0;color:#626b60;font-size:12px;line-height:1.5}
+.seller-detail-address svg,.seller-contact-row svg{color:var(--green);flex-shrink:0}
+.seller-socials{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:14px 0 18px}
+.seller-socials a{display:flex;align-items:center;gap:9px;padding:12px;border:1px solid var(--line);border-radius:9px;color:var(--green-dark);font-size:11px;font-weight:700;transition:.2s}
+.seller-socials a:hover{background:#f0f5eb;border-color:#cbd9c1}
+.seller-socials svg{width:17px;height:17px}
+@media(max-width:760px){.register-modal{padding:27px 21px}.seller-socials{grid-template-columns:1fr 1fr}.register-modal .form-row{grid-template-columns:1fr 1fr}}
+@media(max-width:440px){.register-modal .form-row{grid-template-columns:1fr}.seller-socials{grid-template-columns:1fr 1fr}.account-switch button{font-size:10px}}

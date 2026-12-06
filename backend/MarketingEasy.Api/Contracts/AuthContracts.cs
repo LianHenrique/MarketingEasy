@@ -27,7 +27,8 @@ public sealed record RegisterRequest(
     string? BillingTaxId = null,
     string? BillingEmail = null,
     string? BillingPostalCode = null,
-    string? BillingAddress = null);
+    string? BillingAddress = null,
+    string? PaymentMethod = null);
 
 public sealed record LoginRequest(string Email, string Password);
 public sealed record AuthResponse(string Token, DateTime ExpiresAtUtc, UserResponse User);

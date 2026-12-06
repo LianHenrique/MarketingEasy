@@ -32,6 +32,27 @@ public sealed class ProductsController(MarketingEasyDbContext db) : ControllerBa
         return Ok(new { items, page, pageSize, total });
     }
 
+    [AllowAnonymous]
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult> Get(Guid id)
+    {
+        var item = await db.Products.AsNoTracking()
+            .Where(product => product.Id == id && product.IsPublished && product.Store.IsActive)
+            .Select(product => new
+            {
+                Product = new ProductResponse(product.Id, product.Name, product.Description, product.Category, product.Price, product.ImageUrl, product.CreatedAtUtc, product.Store.Name, product.Store.Slug),
+                Store = new
+                {
+                    product.Store.Name, product.Store.Slug, product.Store.Description, product.Store.LogoUrl,
+                    product.Store.Phone, product.Store.WhatsApp, product.Store.InstagramUrl, product.Store.FacebookUrl,
+                    product.Store.TikTokUrl, product.Store.WebsiteUrl, product.Store.AddressStreet,
+                    product.Store.AddressNumber, product.Store.AddressComplement, product.Store.AddressDistrict,
+                    product.Store.AddressCity, product.Store.AddressState, product.Store.AddressPostalCode
+                }
+            }).SingleOrDefaultAsync();
+        return item is null ? NotFound() : Ok(item);
+    }
+
     [Authorize(Roles = "Seller")]
     [HttpPost]
     public async Task<ActionResult<ProductResponse>> Create(CreateProductRequest request)
@@ -41,16 +62,12 @@ public sealed class ProductsController(MarketingEasyDbContext db) : ControllerBa
 
         var ownerId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
         var store = await db.Stores.SingleOrDefaultAsync(item => item.OwnerId == ownerId && item.IsActive);
-        if (store is null) return Conflict(new { message = "Crie uma loja ativa antes de publicar produtos." });
+        if (store is null) return Conflict(new { message = "Sua loja precisa estar ativa após a confirmação do plano para publicar produtos." });
 
         var product = new Product
         {
-            StoreId = store.Id,
-            Name = request.Name.Trim(),
-            Description = request.Description.Trim(),
-            Category = request.Category.Trim(),
-            Price = request.Price,
-            ImageUrl = request.ImageUrl
+            StoreId = store.Id, Name = request.Name.Trim(), Description = request.Description.Trim(),
+            Category = request.Category.Trim(), Price = request.Price, ImageUrl = request.ImageUrl
         };
         db.Products.Add(product);
         await db.SaveChangesAsync();

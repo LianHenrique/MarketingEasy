@@ -39,7 +39,7 @@ Em ambiente de desenvolvimento, a primeira execução cria o banco com `EnsureCr
 | GET | /health | Público |
 | POST | /api/auth/register | Público |
 | POST | /api/auth/login | Público |
-| GET | /api/auth/me | Autenticado |
+| GET | /api/auth/me | Autenticado (retorna o perfil e endereço do próprio usuário) |
 | GET | /api/stores | Público (somente lojas ativas) |
 | GET | /api/stores/{slug} | Público (dados públicos, endereço e redes da loja) |
 | POST | /api/stores | Lojista |

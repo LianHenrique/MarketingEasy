@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ArrowRight, BadgeCheck, Bookmark, Check, Compass, Facebook, Globe, Heart,
   Instagram, MapPin, Menu, MessageCircle, Phone, Plus, Search,
@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 
 type Product = {
-  id: number; name: string; shop: string; slug: string; category: string;
+  id: string; name: string; shop: string; slug: string; category: string;
   price: number; image: string; description: string; badge?: string; likes: number;
 };
 type SellerInfo = {
@@ -16,29 +16,20 @@ type SellerInfo = {
 };
 
 const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
-const initialProducts: Product[] = [
-  { id: 1, name: "Bolsa Aurora em crochê", shop: "Ateliê da Nanda", slug: "atelie-da-nanda", category: "Moda", price: 139.9, image: "https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=900&q=85", description: "Feita à mão, com acabamento cuidadoso e fio de alta qualidade.", badge: "Feito à mão", likes: 128 },
-  { id: 2, name: "Kit skincare natural", shop: "Botânica Essencial", slug: "botanica-essencial", category: "Beleza", price: 89.9, image: "https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?auto=format&fit=crop&w=900&q=85", description: "Uma rotina leve de autocuidado com ingredientes de origem natural.", badge: "Mais querido", likes: 96 },
-  { id: 3, name: "Café especial — 250g", shop: "Grão da Serra", slug: "grao-da-serra", category: "Alimentos", price: 42, image: "https://images.unsplash.com/photo-1445116572660-236099ec97a0?auto=format&fit=crop&w=900&q=85", description: "Torra artesanal, aroma marcante e sabor para aproveitar sem pressa.", likes: 74 },
-  { id: 4, name: "Vaso orgânico de cerâmica", shop: "Casa Barro", slug: "casa-barro", category: "Casa", price: 76.5, image: "https://images.unsplash.com/photo-1578500494198-246f612d3b3d?auto=format&fit=crop&w=900&q=85", description: "Peça artesanal para trazer personalidade aos seus espaços.", badge: "Peça única", likes: 112 },
-  { id: 5, name: "Colar Sol dourado", shop: "Lume Acessórios", slug: "lume-acessorios", category: "Acessórios", price: 59.9, image: "https://images.unsplash.com/photo-1611652022419-a9419f74343d?auto=format&fit=crop&w=900&q=85", description: "Design delicado para acompanhar todos os momentos.", likes: 63 },
-  { id: 6, name: "Caderno de capa artesanal", shop: "Papel & Afeto", slug: "papel-e-afeto", category: "Papelaria", price: 34.9, image: "https://images.unsplash.com/photo-1531346878377-a5be20888e57?auto=format&fit=crop&w=900&q=85", description: "Um espaço bonito para ideias, planos e histórias.", likes: 51 }
-];
-const demoSeller: SellerInfo = {
-  name: "", description: "Pequeno negócio independente. Entre em contato para saber mais sobre produtos, disponibilidade e entrega.",
-  phone: "(27) 99999-0000", whatsapp: "5527999990000", instagram: "https://instagram.com/", facebook: "https://facebook.com/",
-  tiktok: "https://tiktok.com/", website: "", street: "Endereço demonstrativo", number: "s/n", district: "Centro",
-  city: "Guarapari", state: "ES", postalCode: ""
+const emptySeller: SellerInfo = {
+  name: "", description: "", phone: "", whatsapp: "", instagram: "", facebook: "",
+  tiktok: "", website: "", street: "", number: "", district: "", city: "", state: "", postalCode: ""
 };
 const categories = ["Tudo", "Moda", "Beleza", "Casa", "Alimentos", "Acessórios", "Papelaria"];
 const money = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 export default function App() {
-  const [products] = useState(initialProducts);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loadingProducts, setLoadingProducts] = useState(true);
   const [category, setCategory] = useState("Tudo");
   const [query, setQuery] = useState("");
-  const [favorites, setFavorites] = useState<number[]>([]);
-  const [saved, setSaved] = useState<number[]>([]);
+  const [favorites, setFavorites] = useState<string[]>([]);
+  const [saved, setSaved] = useState<string[]>([]);
   const [showRegister, setShowRegister] = useState(false);
   const [accountType, setAccountType] = useState<"customer" | "seller">("customer");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -46,6 +37,38 @@ export default function App() {
   const [mobileMenu, setMobileMenu] = useState(false);
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const loadProducts = async () => {
+      if (!API_URL) {
+        setLoadingProducts(false);
+        setNotice("A API não está configurada. Configure VITE_API_URL para carregar os produtos cadastrados.");
+        return;
+      }
+      try {
+        const response = await fetch(`${API_URL}/api/products`);
+        if (!response.ok) throw new Error("Não foi possível carregar os produtos.");
+        const result = await response.json();
+        const items = Array.isArray(result) ? result : result.items ?? [];
+        setProducts(items.map((item: any) => ({
+          id: String(item.id),
+          name: item.name,
+          shop: item.storeName,
+          slug: item.storeSlug,
+          category: item.category,
+          price: Number(item.price),
+          image: item.imageUrl || "",
+          description: item.description || "",
+          likes: 0
+        })));
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Falha ao carregar produtos.");
+      } finally {
+        setLoadingProducts(false);
+      }
+    };
+    loadProducts();
+  }, []);
 
   const filtered = useMemo(() => products.filter((product) => {
     const matchesCategory = category === "Tudo" || product.category === category;
@@ -86,22 +109,26 @@ export default function App() {
 
   const openProductDetails = async (product: Product) => {
     setSelectedProduct(product);
-    setSelectedSeller({ ...demoSeller, name: product.shop });
+    setSelectedSeller(emptySeller);
     if (!API_URL) return;
     try {
-      const response = await fetch(`${API_URL}/api/stores/${product.slug}`);
-      if (!response.ok) return;
-      const data = await response.json();
+      const response = await fetch(`${API_URL}/api/products/${product.id}`);
+      if (!response.ok) throw new Error("Não foi possível carregar os dados da loja.");
+      const result = await response.json();
+      const data = result.store ?? result.Store ?? result;
       setSelectedSeller({
-        name: data.name || product.shop, description: data.description || demoSeller.description,
-        phone: data.phone || "", whatsapp: data.whatsApp || "", instagram: data.instagramUrl || "",
-        facebook: data.facebookUrl || "", tiktok: data.tikTokUrl || "", website: data.websiteUrl || "",
+        name: data.name || product.shop, description: data.description || "",
+        phone: data.phone || "", whatsapp: data.whatsApp || data.whatsapp || "",
+        instagram: data.instagramUrl || "", facebook: data.facebookUrl || "",
+        tiktok: data.tikTokUrl || "", website: data.websiteUrl || "",
         street: data.addressStreet || "", number: data.addressNumber || "", district: data.addressDistrict || "",
         city: data.addressCity || "", state: data.addressState || "", postalCode: data.addressPostalCode || ""
       });
-    } catch { /* Keep demo details when the API is unavailable. */ }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Não foi possível carregar os dados da loja.");
+    }
   };
-  const seller = selectedSeller ?? demoSeller;
+  const seller = selectedSeller ?? emptySeller;
 
   return (
     <div className="app-shell">
@@ -144,13 +171,13 @@ export default function App() {
         <section className="catalog-section" id="catalogo">
           <div className="section-heading"><div><span className="eyebrow">FEITO POR QUEM AMA O QUE FAZ</span><h2>Descobertas para chamar de suas</h2><p>Produtos e marcas que merecem entrar no seu radar.</p></div></div>
           <div className="product-grid">
-            {filtered.map((product) => <article className="product-card" key={product.id}>
+            {!loadingProducts && filtered.map((product) => <article className="product-card" key={product.id}>
               <div className="product-image" role="button" tabIndex={0} onClick={() => openProductDetails(product)} onKeyDown={(event) => { if (event.key === "Enter") openProductDetails(product); }}><img src={product.image} alt={product.name} loading="lazy" />{product.badge && <span className="product-badge">{product.badge}</span>}<button className={favorites.includes(product.id) ? "favorite-button liked" : "favorite-button"} aria-label="Curtir produto" onClick={(event) => { event.stopPropagation(); setFavorites((items) => items.includes(product.id) ? items.filter((id) => id !== product.id) : [...items, product.id]); }}><Heart size={18} fill={favorites.includes(product.id) ? "currentColor" : "none"} /></button><button className={saved.includes(product.id) ? "save-button saved" : "save-button"} aria-label="Salvar produto" onClick={(event) => { event.stopPropagation(); setSaved((items) => items.includes(product.id) ? items.filter((id) => id !== product.id) : [...items, product.id]); }}><Bookmark size={17} fill={saved.includes(product.id) ? "currentColor" : "none"} /></button></div>
               <div className="product-info"><span className="product-category">{product.category}</span><h3>{product.name}</h3><p className="shop-name"><Store size={13} /> {product.shop} <BadgeCheck size={13} className="verified" /></p><p className="product-description">{product.description}</p><div className="product-bottom"><strong>{money(product.price)}</strong><button className="discover-button" onClick={() => openProductDetails(product)}><Store size={15} /> Ver vendedor</button></div><div className="product-likes"><Heart size={13} /> {product.likes + (favorites.includes(product.id) ? 1 : 0)} pessoas gostaram</div></div>
             </article>)}
           </div>
-          {filtered.length === 0 && <div className="empty-state"><Search size={28} /><h3>Nenhum resultado por aqui</h3><p>Tente outra busca ou escolha uma categoria diferente.</p><button className="button button-primary" onClick={() => { setCategory("Tudo"); setQuery(""); }}>Limpar filtros</button></div>}
-          <div className="load-more"><span>Você chegou ao fim das descobertas por enquanto.</span><Sparkles size={16} /></div>
+          {!loadingProducts && filtered.length === 0 && <div className="empty-state"><Search size={28} /><h3>{products.length === 0 ? "Ainda não há produtos cadastrados" : "Nenhum resultado por aqui"}</h3><p>{products.length === 0 ? "Os produtos publicados pelas lojas ativas aparecerão aqui." : "Tente outra busca ou escolha uma categoria diferente."}</p><button className="button button-primary" onClick={() => { setCategory("Tudo"); setQuery(""); }}>Limpar filtros</button></div>}
+          {loadingProducts ? <div className="load-more"><span>Carregando produtos cadastrados...</span></div> : products.length > 0 ? <div className="load-more"><span>Você chegou ao fim das descobertas por enquanto.</span><Sparkles size={16} /></div> : null}
         </section>
 
         <section className="seller-banner" id="lojas"><div className="seller-icon"><Store size={25} /></div><div><span className="eyebrow">SUA MARCA TEM ESPAÇO AQUI</span><h2>Você cria. O mundo descobre.</h2><p>Cadastre sua loja, escolha seu plano e apresente seus produtos para novos públicos.</p></div><button className="button button-light" onClick={() => openRegistration("seller")}>Quero cadastrar minha loja <ArrowRight size={17} /></button><div className="banner-decoration">✳</div></section>
@@ -206,7 +233,7 @@ export default function App() {
           <small className="form-footnote">Você pode navegar e visualizar anúncios sem cadastro.</small>
         </form></section></div>}
 
-      {selectedProduct && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) { setSelectedProduct(null); setSelectedSeller(null); } }}><section className="modal seller-detail-modal"><button className="modal-close" onClick={() => { setSelectedProduct(null); setSelectedSeller(null); }} aria-label="Fechar"><X /></button><span className="eyebrow">CONHEÇA QUEM VENDE</span><h2>{seller.name}</h2><p className="modal-intro">{seller.description}</p><div className="seller-detail-address"><MapPin size={18} /><span>{[seller.street, seller.number, seller.district, seller.city, seller.state].filter(Boolean).join(", ") || "Localização não informada"}</span></div>{seller.phone && <div className="seller-contact-row"><Phone size={17} /><span>{seller.phone}</span></div>}<h3>Encontre a loja nas redes</h3><div className="seller-socials">{seller.whatsapp && <a href={`https://wa.me/${seller.whatsapp}`} target="_blank" rel="noreferrer"><MessageCircle /> WhatsApp</a>}{seller.instagram && <a href={seller.instagram} target="_blank" rel="noreferrer"><Instagram /> Instagram</a>}{seller.facebook && <a href={seller.facebook} target="_blank" rel="noreferrer"><Facebook /> Facebook</a>}{seller.tiktok && <a href={seller.tiktok} target="_blank" rel="noreferrer"><Globe /> TikTok</a>}{seller.website && <a href={seller.website} target="_blank" rel="noreferrer"><Globe /> Site</a>}{!seller.whatsapp && !seller.instagram && !seller.facebook && !seller.tiktok && !seller.website && <p className="form-footnote">O vendedor ainda não adicionou redes sociais.</p>}</div><p className="form-footnote">Informações demonstrativas. Os dados reais serão exibidos quando a loja estiver cadastrada e ativa.</p></section></div>}
+      {selectedProduct && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) { setSelectedProduct(null); setSelectedSeller(null); } }}><section className="modal seller-detail-modal"><button className="modal-close" onClick={() => { setSelectedProduct(null); setSelectedSeller(null); }} aria-label="Fechar"><X /></button><span className="eyebrow">CONHEÇA QUEM VENDE</span><h2>{seller.name}</h2><p className="modal-intro">{seller.description}</p><div className="seller-detail-address"><MapPin size={18} /><span>{[seller.street, seller.number, seller.district, seller.city, seller.state].filter(Boolean).join(", ") || "Localização não informada"}</span></div>{seller.phone && <div className="seller-contact-row"><Phone size={17} /><span>{seller.phone}</span></div>}<h3>Encontre a loja nas redes</h3><div className="seller-socials">{seller.whatsapp && <a href={`https://wa.me/${seller.whatsapp.replace(/\\D/g, "")}?text=${encodeURIComponent(`Olá! Tenho interesse no produto: ${selectedProduct.name}.`)}`} target="_blank" rel="noreferrer"><MessageCircle /> WhatsApp</a>}{seller.instagram && <a href={seller.instagram} target="_blank" rel="noreferrer"><Instagram /> Instagram</a>}{seller.facebook && <a href={seller.facebook} target="_blank" rel="noreferrer"><Facebook /> Facebook</a>}{seller.tiktok && <a href={seller.tiktok} target="_blank" rel="noreferrer"><Globe /> TikTok</a>}{seller.website && <a href={seller.website} target="_blank" rel="noreferrer"><Globe /> Site</a>}{!seller.whatsapp && !seller.instagram && !seller.facebook && !seller.tiktok && !seller.website && <p className="form-footnote">O vendedor ainda não adicionou redes sociais.</p>}</div></section></div>}
     </div>
   );
 }

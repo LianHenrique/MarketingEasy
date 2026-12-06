@@ -1,45 +1,50 @@
 import { useMemo, useState, type FormEvent } from "react";
 import {
-  ArrowRight, BadgeCheck, Bell, Bookmark, Camera, Check, ChevronDown,
-  Compass, Heart, Menu, MessageCircle, Plus, Search, ShoppingBag, Sparkles,
-  Store, TrendingUp, X
+  ArrowRight, BadgeCheck, Bookmark, Check, Compass, Facebook, Globe, Heart,
+  Instagram, MapPin, Menu, MessageCircle, Phone, Plus, Search, ShoppingBag,
+  Sparkles, Store, X
 } from "lucide-react";
 
 type Product = {
-  id: number;
-  name: string;
-  shop: string;
-  category: string;
-  price: number;
-  image: string;
-  description: string;
-  badge?: string;
-  likes: number;
+  id: number; name: string; shop: string; slug: string; category: string;
+  price: number; image: string; description: string; badge?: string; likes: number;
+};
+type SellerInfo = {
+  name: string; description: string; phone: string; whatsapp: string;
+  instagram: string; facebook: string; tiktok: string; website: string;
+  street: string; number: string; district: string; city: string; state: string; postalCode: string;
 };
 
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 const initialProducts: Product[] = [
-  { id: 1, name: "Bolsa Aurora em crochê", shop: "Ateliê da Nanda", category: "Moda", price: 139.9, image: "https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=900&q=85", description: "Feita à mão, com acabamento cuidadoso e fio de alta qualidade.", badge: "Feito à mão", likes: 128 },
-  { id: 2, name: "Kit skincare natural", shop: "Botânica Essencial", category: "Beleza", price: 89.9, image: "https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?auto=format&fit=crop&w=900&q=85", description: "Uma rotina leve de autocuidado com ingredientes de origem natural.", badge: "Mais querido", likes: 96 },
-  { id: 3, name: "Café especial — 250g", shop: "Grão da Serra", category: "Alimentos", price: 42, image: "https://images.unsplash.com/photo-1445116572660-236099ec97a0?auto=format&fit=crop&w=900&q=85", description: "Torra artesanal, aroma marcante e sabor para aproveitar sem pressa.", likes: 74 },
-  { id: 4, name: "Vaso orgânico de cerâmica", shop: "Casa Barro", category: "Casa", price: 76.5, image: "https://images.unsplash.com/photo-1578500494198-246f612d3b3d?auto=format&fit=crop&w=900&q=85", description: "Peça artesanal para trazer personalidade aos seus espaços.", badge: "Peça única", likes: 112 },
-  { id: 5, name: "Colar Sol dourado", shop: "Lume Acessórios", category: "Acessórios", price: 59.9, image: "https://images.unsplash.com/photo-1611652022419-a9419f74343d?auto=format&fit=crop&w=900&q=85", description: "Design delicado para acompanhar todos os momentos.", likes: 63 },
-  { id: 6, name: "Caderno de capa artesanal", shop: "Papel & Afeto", category: "Papelaria", price: 34.9, image: "https://images.unsplash.com/photo-1531346878377-a5be20888e57?auto=format&fit=crop&w=900&q=85", description: "Um espaço bonito para ideias, planos e histórias.", likes: 51 },
+  { id: 1, name: "Bolsa Aurora em crochê", shop: "Ateliê da Nanda", slug: "atelie-da-nanda", category: "Moda", price: 139.9, image: "https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=900&q=85", description: "Feita à mão, com acabamento cuidadoso e fio de alta qualidade.", badge: "Feito à mão", likes: 128 },
+  { id: 2, name: "Kit skincare natural", shop: "Botânica Essencial", slug: "botanica-essencial", category: "Beleza", price: 89.9, image: "https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?auto=format&fit=crop&w=900&q=85", description: "Uma rotina leve de autocuidado com ingredientes de origem natural.", badge: "Mais querido", likes: 96 },
+  { id: 3, name: "Café especial — 250g", shop: "Grão da Serra", slug: "grao-da-serra", category: "Alimentos", price: 42, image: "https://images.unsplash.com/photo-1445116572660-236099ec97a0?auto=format&fit=crop&w=900&q=85", description: "Torra artesanal, aroma marcante e sabor para aproveitar sem pressa.", likes: 74 },
+  { id: 4, name: "Vaso orgânico de cerâmica", shop: "Casa Barro", slug: "casa-barro", category: "Casa", price: 76.5, image: "https://images.unsplash.com/photo-1578500494198-246f612d3b3d?auto=format&fit=crop&w=900&q=85", description: "Peça artesanal para trazer personalidade aos seus espaços.", badge: "Peça única", likes: 112 },
+  { id: 5, name: "Colar Sol dourado", shop: "Lume Acessórios", slug: "lume-acessorios", category: "Acessórios", price: 59.9, image: "https://images.unsplash.com/photo-1611652022419-a9419f74343d?auto=format&fit=crop&w=900&q=85", description: "Design delicado para acompanhar todos os momentos.", likes: 63 },
+  { id: 6, name: "Caderno de capa artesanal", shop: "Papel & Afeto", slug: "papel-e-afeto", category: "Papelaria", price: 34.9, image: "https://images.unsplash.com/photo-1531346878377-a5be20888e57?auto=format&fit=crop&w=900&q=85", description: "Um espaço bonito para ideias, planos e histórias.", likes: 51 }
 ];
-
+const demoSeller: SellerInfo = {
+  name: "", description: "Pequeno negócio independente. Entre em contato para saber mais sobre produtos, disponibilidade e entrega.",
+  phone: "(27) 99999-0000", whatsapp: "5527999990000", instagram: "https://instagram.com/", facebook: "https://facebook.com/",
+  tiktok: "https://tiktok.com/", website: "", street: "Endereço demonstrativo", number: "s/n", district: "Centro",
+  city: "Guarapari", state: "ES", postalCode: ""
+};
 const categories = ["Tudo", "Moda", "Beleza", "Casa", "Alimentos", "Acessórios", "Papelaria"];
-
 const money = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 export default function App() {
-  const [products, setProducts] = useState(initialProducts);
+  const [products] = useState(initialProducts);
   const [category, setCategory] = useState("Tudo");
   const [query, setQuery] = useState("");
   const [favorites, setFavorites] = useState<number[]>([]);
   const [saved, setSaved] = useState<number[]>([]);
-  const [showPublish, setShowPublish] = useState(false);
-  const [showLogin, setShowLogin] = useState(false);
+  const [showRegister, setShowRegister] = useState(false);
+  const [accountType, setAccountType] = useState<"customer" | "seller">("customer");
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [notice, setNotice] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const filtered = useMemo(() => products.filter((product) => {
     const matchesCategory = category === "Tudo" || product.category === category;
@@ -48,28 +53,37 @@ export default function App() {
     return matchesCategory && matchesQuery;
   }), [products, category, query]);
 
-  const toggleFavorite = (id: number) => setFavorites((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
-  const toggleSaved = (id: number) => setSaved((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
-
-  const publishProduct = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const name = String(form.get("name") || "").trim();
-    const shop = String(form.get("shop") || "").trim();
-    const price = Number(String(form.get("price") || "").replace(",", "."));
-    const image = String(form.get("image") || "").trim();
-    const description = String(form.get("description") || "").trim();
-    const newProduct: Product = {
-      id: Date.now(), name, shop, price, image: image || "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=900&q=85",
-      description, category: String(form.get("category") || "Outros"), likes: 0, badge: "Novo"
-    };
-    setProducts((current) => [newProduct, ...current]);
-    setCategory("Tudo");
-    setQuery("");
-    setShowPublish(false);
-    setNotice("Produto publicado nesta demonstração!");
-    window.setTimeout(() => setNotice(""), 3500);
+  const openRegistration = (type: "customer" | "seller") => {
+    setAccountType(type);
+    setShowRegister(true);
   };
+  const register = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!API_URL) {
+      setNotice("Formulário pronto, mas a API ainda não foi configurada. Defina VITE_API_URL para ativar os cadastros.");
+      return;
+    }
+    const form = new FormData(event.currentTarget);
+    const payload: Record<string, string> = {};
+    form.forEach((value, key) => { payload[key] = String(value); });
+    payload.accountType = accountType;
+    setSubmitting(true);
+    try {
+      const response = await fetch(`${API_URL}/api/auth/register`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || "Não foi possível concluir o cadastro.");
+      setShowRegister(false);
+      setNotice(accountType === "seller"
+        ? "Cadastro recebido! Sua loja ficará aguardando a confirmação do plano de pagamento."
+        : "Cadastro de cliente concluído com sucesso!");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Falha ao conectar com a API.");
+    } finally { setSubmitting(false); }
+  };
+
+  const seller = selectedProduct ? { ...demoSeller, name: selectedProduct.shop } : demoSeller;
 
   return (
     <div className="app-shell">
@@ -77,13 +91,12 @@ export default function App() {
         <a className="brand" href="#" aria-label="MarketingEasy início"><span className="brand-mark"><Sparkles size={20} /></span><span>marketing<span className="brand-accent">easy</span><small>DESCUBRA. CONECTE. VALORIZE.</small></span></a>
         <nav className={mobileMenu ? "main-nav open" : "main-nav"}>
           <a className="nav-link active" href="#explorar"><Compass size={17} /> Explorar</a>
-          <a className="nav-link" href="#lojas"><Store size={17} /> Lojas</a>
-          <a className="nav-link" href="#como-funciona"><TrendingUp size={17} /> Como funciona</a>
+          <a className="nav-link" href="#lojas"><Store size={17} /> Para lojas</a>
+          <a className="nav-link" href="#como-funciona">Como funciona</a>
         </nav>
         <div className="top-actions">
-          <button className="icon-button notification-button" aria-label="Notificações" onClick={() => setNotice("Você está em uma prévia. As notificações chegarão em breve.")}><Bell size={19} /></button>
-          <button className="button button-ghost login-button" onClick={() => setShowLogin(true)}>Entrar</button>
-          <button className="button button-primary" onClick={() => setShowPublish(true)}><Plus size={17} /> Criar publicação</button>
+          <button className="button button-ghost login-button" onClick={() => openRegistration("customer")}>Cadastro de cliente</button>
+          <button className="button button-primary" onClick={() => openRegistration("seller")}><Plus size={17} /> Cadastrar loja</button>
         </div>
         <button className="icon-button mobile-toggle" aria-label="Abrir menu" onClick={() => setMobileMenu(!mobileMenu)}><Menu /></button>
       </header>
@@ -95,7 +108,7 @@ export default function App() {
             <h1>Boas ideias merecem <em>ser encontradas.</em></h1>
             <p>Descubra produtos únicos, conheça pequenas marcas e encontre quem transforma criatividade em coisas incríveis.</p>
             <div className="hero-search"><Search size={19} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="O que você está procurando?" aria-label="Buscar produtos e lojas" /><button onClick={() => document.getElementById("catalogo")?.scrollIntoView({ behavior: "smooth" })}>Buscar</button></div>
-            <div className="hero-proof"><div className="avatar-stack"><span>J</span><span>M</span><span>A</span><span>+</span></div><span><strong>Ideias independentes</strong> merecem espaço para crescer.</span></div>
+            <div className="hero-proof"><div className="avatar-stack"><span>J</span><span>M</span><span>A</span><span>+</span></div><span><strong>Exploração gratuita</strong> — sem precisar criar conta.</span></div>
           </div>
           <div className="hero-art">
             <div className="hero-photo hero-photo-main"><img src="https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1100&q=90" alt="Loja independente com produtos expostos" /></div>
@@ -111,29 +124,69 @@ export default function App() {
         </section>
 
         <section className="catalog-section" id="catalogo">
-          <div className="section-heading"><div><span className="eyebrow">FEITO POR QUEM AMA O QUE FAZ</span><h2>Descobertas para chamar de suas</h2><p>Produtos e marcas que merecem entrar no seu radar.</p></div><button className="sort-button" onClick={() => setProducts((current) => [...current].reverse())}>Em destaque <ChevronDown size={16} /></button></div>
+          <div className="section-heading"><div><span className="eyebrow">FEITO POR QUEM AMA O QUE FAZ</span><h2>Descobertas para chamar de suas</h2><p>Produtos e marcas que merecem entrar no seu radar.</p></div></div>
           <div className="product-grid">
             {filtered.map((product) => <article className="product-card" key={product.id}>
-              <div className="product-image"><img src={product.image} alt={product.name} loading="lazy" />{product.badge && <span className="product-badge">{product.badge}</span>}<button className={favorites.includes(product.id) ? "favorite-button liked" : "favorite-button"} aria-label="Curtir produto" onClick={() => toggleFavorite(product.id)}><Heart size={18} fill={favorites.includes(product.id) ? "currentColor" : "none"} /></button><button className={saved.includes(product.id) ? "save-button saved" : "save-button"} aria-label="Salvar produto" onClick={() => toggleSaved(product.id)}><Bookmark size={17} fill={saved.includes(product.id) ? "currentColor" : "none"} /></button></div>
-              <div className="product-info"><span className="product-category">{product.category}</span><h3>{product.name}</h3><p className="shop-name"><Store size={13} /> {product.shop} <BadgeCheck size={13} className="verified" /></p><p className="product-description">{product.description}</p><div className="product-bottom"><strong>{money(product.price)}</strong><button className="discover-button" onClick={() => setNotice("Em breve você poderá conversar diretamente com " + product.shop + ".")}><MessageCircle size={15} /> Conhecer</button></div><div className="product-likes"><Heart size={13} /> {product.likes + (favorites.includes(product.id) ? 1 : 0)} pessoas gostaram</div></div>
+              <div className="product-image" role="button" tabIndex={0} onClick={() => setSelectedProduct(product)} onKeyDown={(event) => { if (event.key === "Enter") setSelectedProduct(product); }}><img src={product.image} alt={product.name} loading="lazy" />{product.badge && <span className="product-badge">{product.badge}</span>}<button className={favorites.includes(product.id) ? "favorite-button liked" : "favorite-button"} aria-label="Curtir produto" onClick={(event) => { event.stopPropagation(); setFavorites((items) => items.includes(product.id) ? items.filter((id) => id !== product.id) : [...items, product.id]); }}><Heart size={18} fill={favorites.includes(product.id) ? "currentColor" : "none"} /></button><button className={saved.includes(product.id) ? "save-button saved" : "save-button"} aria-label="Salvar produto" onClick={(event) => { event.stopPropagation(); setSaved((items) => items.includes(product.id) ? items.filter((id) => id !== product.id) : [...items, product.id]); }}><Bookmark size={17} fill={saved.includes(product.id) ? "currentColor" : "none"} /></button></div>
+              <div className="product-info"><span className="product-category">{product.category}</span><h3>{product.name}</h3><p className="shop-name"><Store size={13} /> {product.shop} <BadgeCheck size={13} className="verified" /></p><p className="product-description">{product.description}</p><div className="product-bottom"><strong>{money(product.price)}</strong><button className="discover-button" onClick={() => setSelectedProduct(product)}><Store size={15} /> Ver vendedor</button></div><div className="product-likes"><Heart size={13} /> {product.likes + (favorites.includes(product.id) ? 1 : 0)} pessoas gostaram</div></div>
             </article>)}
           </div>
           {filtered.length === 0 && <div className="empty-state"><Search size={28} /><h3>Nenhum resultado por aqui</h3><p>Tente outra busca ou escolha uma categoria diferente.</p><button className="button button-primary" onClick={() => { setCategory("Tudo"); setQuery(""); }}>Limpar filtros</button></div>}
           <div className="load-more"><span>Você chegou ao fim das descobertas por enquanto.</span><Sparkles size={16} /></div>
         </section>
 
-        <section className="seller-banner" id="lojas"><div className="seller-icon"><Store size={25} /></div><div><span className="eyebrow">SUA MARCA TEM ESPAÇO AQUI</span><h2>Você cria. O mundo descobre.</h2><p>Tenha sua vitrine, publique novidades e encontre novos clientes em um só lugar.</p></div><button className="button button-light" onClick={() => setShowPublish(true)}>Quero divulgar minha loja <ArrowRight size={17} /></button><div className="banner-decoration">✳</div></section>
+        <section className="seller-banner" id="lojas"><div className="seller-icon"><Store size={25} /></div><div><span className="eyebrow">SUA MARCA TEM ESPAÇO AQUI</span><h2>Você cria. O mundo descobre.</h2><p>Cadastre sua loja, escolha seu plano e apresente seus produtos para novos públicos.</p></div><button className="button button-light" onClick={() => openRegistration("seller")}>Quero cadastrar minha loja <ArrowRight size={17} /></button><div className="banner-decoration">✳</div></section>
 
-        <section className="how-section" id="como-funciona"><div className="section-heading centered"><span className="eyebrow">SIMPLES PARA TODO MUNDO</span><h2>Um espaço para quem cria e para quem procura.</h2></div><div className="how-grid"><div className="how-card"><span className="how-number">01</span><div className="how-icon"><Compass /></div><h3>Descubra gratuitamente</h3><p>Explore produtos, encontre lojas e acompanhe marcas que fazem sentido para você.</p></div><div className="how-card"><span className="how-number">02</span><div className="how-icon"><Camera /></div><h3>Mostre o que você faz</h3><p>Crie sua loja, publique fotos e apresente seus produtos para novos públicos.</p></div><div className="how-card"><span className="how-number">03</span><div className="how-icon"><TrendingUp /></div><h3>Cresça com sua comunidade</h3><p>Construa relacionamentos, receba contatos e transforme visibilidade em oportunidades.</p></div></div></section>
+        <section className="how-section" id="como-funciona"><div className="section-heading centered"><span className="eyebrow">SIMPLES PARA TODO MUNDO</span><h2>Um espaço para quem cria e para quem procura.</h2></div><div className="how-grid"><div className="how-card"><span className="how-number">01</span><div className="how-icon"><Compass /></div><h3>Descubra gratuitamente</h3><p>Qualquer pessoa pode explorar produtos e lojas, sem cadastro obrigatório.</p></div><div className="how-card"><span className="how-number">02</span><div className="how-icon"><Store /></div><h3>Cadastre sua loja</h3><p>Informe os dados comerciais, localização, redes sociais e escolha um plano.</p></div><div className="how-card"><span className="how-number">03</span><div className="how-icon"><MessageCircle /></div><h3>Conecte-se diretamente</h3><p>Conheça o vendedor e fale com ele pelos canais oficiais da loja.</p></div></div></section>
       </main>
 
       <footer className="footer"><a className="brand footer-brand" href="#"><span className="brand-mark"><Sparkles size={18} /></span><span>marketing<span className="brand-accent">easy</span><small>DESCUBRA. CONECTE. VALORIZE.</small></span></a><span>Um lugar para boas ideias encontrarem seu público.</span><span>© 2026 MarketingEasy</span></footer>
 
       {notice && <div className="toast"><Check size={17} />{notice}<button onClick={() => setNotice("")} aria-label="Fechar aviso"><X size={15} /></button></div>}
 
-      {showPublish && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowPublish(false); }}><section className="modal"><button className="modal-close" onClick={() => setShowPublish(false)} aria-label="Fechar"><X /></button><span className="eyebrow">COMPARTILHE SUA CRIATIVIDADE</span><h2>Nova publicação</h2><p className="modal-intro">Adicione um produto à vitrine de demonstração.</p><form onSubmit={publishProduct}><label>Nome do produto<input name="name" placeholder="Ex.: Bolsa artesanal" required /></label><div className="form-row"><label>Nome da loja<input name="shop" placeholder="Sua marca" required /></label><label>Preço (R$)<input name="price" type="number" min="0.01" step="0.01" placeholder="49,90" required /></label></div><label>Categoria<select name="category">{categories.filter((item) => item !== "Tudo").map((item) => <option key={item}>{item}</option>)}</select></label><label>Link da imagem<input name="image" type="url" placeholder="https://..." /></label><label>Descrição<textarea name="description" rows={3} placeholder="Conte um pouco sobre seu produto..." required /></label><button className="button button-primary submit-button" type="submit"><Plus size={17} /> Publicar produto</button><small className="form-footnote">Prévia local: esta publicação não é enviada a um servidor.</small></form></section></div>}
+      {showRegister && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowRegister(false); }}><section className="modal register-modal"><button className="modal-close" onClick={() => setShowRegister(false)} aria-label="Fechar"><X /></button><span className="eyebrow">FAÇA PARTE DO MARKETINGEASY</span><h2>{accountType === "seller" ? "Cadastro de loja" : "Cadastro de cliente"}</h2><p className="modal-intro">{accountType === "seller" ? "Preencha os dados da sua empresa, escolha um plano e informe como será feita a cobrança." : "O cadastro é opcional. Você pode continuar explorando sem criar uma conta."}</p>
+        <div className="account-switch"><button type="button" className={accountType === "customer" ? "active" : ""} onClick={() => setAccountType("customer")}>Cliente</button><button type="button" className={accountType === "seller" ? "active" : ""} onClick={() => setAccountType("seller")}>Loja / vendedor</button></div>
+        <form onSubmit={register}>
+          <h3>Dados de acesso</h3>
+          <label>Nome completo / responsável<input name="name" autoComplete="name" required placeholder="Seu nome" /></label>
+          <div className="form-row"><label>E-mail<input name="email" type="email" autoComplete="email" required placeholder="voce@email.com" /></label><label>Senha<input name="password" type="password" minLength={8} autoComplete="new-password" required placeholder="Mínimo de 8 caracteres" /></label></div>
+          <div className="form-row"><label>Telefone<input name="phone" type="tel" required={accountType === "seller"} placeholder="(27) 99999-9999" /></label><label>{accountType === "seller" ? "CPF/CNPJ do responsável" : "CPF (opcional)"}<input name="taxId" placeholder="Documento" required={accountType === "seller"} /></label></div>
 
-      {showLogin && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowLogin(false); }}><section className="modal login-modal"><button className="modal-close" onClick={() => setShowLogin(false)} aria-label="Fechar"><X /></button><div className="login-mark"><ShoppingBag /></div><span className="eyebrow">BEM-VINDO AO MARKETINGEASY</span><h2>Entre para fazer parte.</h2><p className="modal-intro">O cadastro e a autenticação serão conectados na próxima etapa do projeto.</p><label>E-mail<input type="email" placeholder="voce@email.com" /></label><label>Senha<input type="password" placeholder="Sua senha" /></label><button className="button button-primary submit-button" onClick={() => { setShowLogin(false); setNotice("Login ainda não está conectado. Esta é a primeira versão visual."); }}>Continuar</button></section></div>}
+          {accountType === "customer" ? <>
+            <h3>Endereço de entrega <small>(opcional)</small></h3>
+            <div className="form-row"><label>CEP<input name="addressPostalCode" autoComplete="postal-code" placeholder="00000-000" /></label><label>Cidade<input name="addressCity" autoComplete="address-level2" placeholder="Sua cidade" /></label></div>
+            <div className="form-row"><label>Rua / avenida<input name="addressStreet" autoComplete="street-address" placeholder="Logradouro" /></label><label>Número<input name="addressNumber" placeholder="Nº" /></label></div>
+            <div className="form-row"><label>Bairro<input name="addressDistrict" placeholder="Bairro" /></label><label>Estado<input name="addressState" placeholder="UF" maxLength={2} /></label></div>
+            <label>Complemento<input name="addressComplement" placeholder="Apartamento, bloco, referência..." /></label>
+          </> : <>
+            <h3>Dados da loja</h3>
+            <label>Nome da loja<input name="storeName" required placeholder="Nome público da sua loja" /></label>
+            <div className="form-row"><label>Endereço da loja (URL)<input name="storeSlug" required pattern="[a-zA-Z0-9-]+" placeholder="minha-loja" /></label><label>WhatsApp<input name="whatsApp" placeholder="5527999999999" /></label></div>
+            <label>Descrição da loja<textarea name="storeDescription" rows={2} placeholder="Conte o que sua loja oferece..." /></label>
+            <h3>Localização da loja</h3>
+            <div className="form-row"><label>CEP<input name="addressPostalCode" required placeholder="00000-000" /></label><label>Rua / avenida<input name="addressStreet" required placeholder="Logradouro" /></label></div>
+            <div className="form-row"><label>Número<input name="addressNumber" placeholder="Nº" /></label><label>Complemento<input name="addressComplement" placeholder="Sala, loja..." /></label></div>
+            <div className="form-row"><label>Bairro<input name="addressDistrict" placeholder="Bairro" /></label><label>Cidade<input name="addressCity" required placeholder="Cidade" /></label></div>
+            <label>Estado<input name="addressState" required maxLength={2} placeholder="UF" /></label>
+            <h3>Redes sociais e contato</h3>
+            <label>Instagram<input name="instagramUrl" type="url" placeholder="https://instagram.com/sualoja" /></label>
+            <div className="form-row"><label>Facebook<input name="facebookUrl" type="url" placeholder="https://facebook.com/..." /></label><label>TikTok<input name="tikTokUrl" type="url" placeholder="https://tiktok.com/@..." /></label></div>
+            <label>Site (opcional)<input name="websiteUrl" type="url" placeholder="https://sualoja.com.br" /></label>
+            <h3>Plano de pagamento</h3>
+            <label>Escolha seu plano<select name="paymentPlan" required defaultValue="Essencial"><option>Essencial</option><option>Profissional</option><option>Premium</option></select></label>
+            <p className="form-footnote">Os valores e benefícios dos planos serão definidos antes de ativarmos a cobrança.</p>
+            <h3>Dados para cobrança</h3>
+            <label>Nome / razão social<input name="billingName" required placeholder="Titular da cobrança" /></label>
+            <div className="form-row"><label>CPF/CNPJ de cobrança<input name="billingTaxId" required placeholder="Documento fiscal" /></label><label>E-mail de cobrança<input name="billingEmail" type="email" required placeholder="financeiro@email.com" /></label></div>
+            <label>Endereço de cobrança<input name="billingAddress" required placeholder="Rua, número, bairro, cidade e UF" /></label>
+            <label>CEP de cobrança<input name="billingPostalCode" placeholder="00000-000" /></label>
+            <p className="secure-note">Não informe número de cartão ou código de segurança neste formulário. O pagamento será processado futuramente por um provedor seguro.</p>
+          </>}
+          <button className="button button-primary submit-button" type="submit" disabled={submitting}>{submitting ? "Enviando..." : accountType === "seller" ? "Enviar cadastro da loja" : "Criar cadastro de cliente"}</button>
+          <small className="form-footnote">Você pode navegar e visualizar anúncios sem cadastro.</small>
+        </form></section></div>}
+
+      {selectedProduct && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedProduct(null); }}><section className="modal seller-detail-modal"><button className="modal-close" onClick={() => setSelectedProduct(null)} aria-label="Fechar"><X /></button><span className="eyebrow">CONHEÇA QUEM VENDE</span><h2>{seller.name}</h2><p className="modal-intro">{seller.description}</p><div className="seller-detail-address"><MapPin size={18} /><span>{seller.street}, {seller.number} — {seller.district}, {seller.city}/{seller.state}</span></div><div className="seller-contact-row"><Phone size={17} /><span>{seller.phone}</span></div><h3>Encontre a loja nas redes</h3><div className="seller-socials"><a href={seller.whatsapp ? `https://wa.me/${seller.whatsapp}` : "#"} target="_blank" rel="noreferrer"><MessageCircle /> WhatsApp</a><a href={seller.instagram} target="_blank" rel="noreferrer"><Instagram /> Instagram</a><a href={seller.facebook} target="_blank" rel="noreferrer"><Facebook /> Facebook</a><a href={seller.tiktok} target="_blank" rel="noreferrer"><Globe /> TikTok</a>{seller.website && <a href={seller.website} target="_blank" rel="noreferrer"><Globe /> Site</a>}</div><p className="form-footnote">Informações demonstrativas. Os dados reais serão exibidos quando a loja estiver cadastrada e ativa.</p></section></div>}
     </div>
   );
 }

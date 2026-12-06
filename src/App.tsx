@@ -97,10 +97,21 @@ export default function App() {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
       });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.message || "Não foi possível concluir o cadastro.");
+      if (!response.ok) {
+        const validationErrors = result.errors
+          ? Object.values(result.errors).flat().join(" ")
+          : "";
+        throw new Error(result.message || validationErrors || "Não foi possível concluir o cadastro.");
+      }
+
+      if (result.token) {
+        localStorage.setItem("marketingeasy_token", result.token);
+        localStorage.setItem("marketingeasy_user", JSON.stringify(result.user ?? {}));
+      }
+
       setShowRegister(false);
       setNotice(accountType === "seller"
-        ? "Cadastro recebido! Sua loja ficará aguardando a confirmação do plano de pagamento."
+        ? "Cadastro da loja realizado! Sua conta foi criada e a loja está aguardando a confirmação do pagamento para ser ativada."
         : "Cadastro de cliente concluído com sucesso!");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Falha ao conectar com a API.");
@@ -206,7 +217,7 @@ export default function App() {
           </> : <>
             <h3>Dados da loja</h3>
             <label>Nome da loja<input name="storeName" required placeholder="Nome público da sua loja" /></label>
-            <div className="form-row"><label>Endereço da loja (URL)<input name="storeSlug" required pattern="[a-zA-Z0-9-]+" placeholder="minha-loja" /></label><label>WhatsApp<input name="whatsApp" placeholder="5527999999999" /></label></div>
+            <div className="form-row"><label>Identificador da loja<input name="storeSlug" required pattern="[a-zA-Z0-9-]+" title="Use somente letras sem acento, números e hífen." placeholder="minha-loja" /><small className="form-footnote">Use apenas letras sem acento, números e hífen. Esse identificador fará parte do endereço público da loja.</small></label><label>WhatsApp<input name="whatsApp" placeholder="5527999999999" /></label></div>
             <label>Descrição da loja<textarea name="storeDescription" rows={2} placeholder="Conte o que sua loja oferece..." /></label>
             <h3>Localização da loja</h3>
             <div className="form-row"><label>CEP<input name="addressPostalCode" required placeholder="00000-000" /></label><label>Rua / avenida<input name="addressStreet" required placeholder="Logradouro" /></label></div>

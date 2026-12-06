@@ -34,7 +34,8 @@ public sealed class AuthController(MarketingEasyDbContext db, ITokenService toke
                 string.IsNullOrWhiteSpace(request.AddressState) || string.IsNullOrWhiteSpace(request.AddressPostalCode) ||
                 string.IsNullOrWhiteSpace(request.PaymentPlan) || !validPlans.Contains(request.PaymentPlan, StringComparer.OrdinalIgnoreCase) ||
                 string.IsNullOrWhiteSpace(request.BillingName) || string.IsNullOrWhiteSpace(request.BillingTaxId) ||
-                string.IsNullOrWhiteSpace(request.BillingEmail) || string.IsNullOrWhiteSpace(request.BillingAddress))
+                string.IsNullOrWhiteSpace(request.BillingEmail) || string.IsNullOrWhiteSpace(request.BillingAddress) ||
+                string.IsNullOrWhiteSpace(request.PaymentMethod) || !new[] { "Cartão", "Pix", "Boleto" }.Contains(request.PaymentMethod, StringComparer.OrdinalIgnoreCase))
                 return BadRequest(new { message = "Preencha os dados comerciais, localização, plano e informações de cobrança da loja." });
 
             var slug = request.StoreSlug.Trim().ToLowerInvariant();
@@ -87,6 +88,7 @@ public sealed class AuthController(MarketingEasyDbContext db, ITokenService toke
                 BillingPostalCode = request.BillingPostalCode?.Trim(),
                 BillingAddress = request.BillingAddress?.Trim(),
                 PaymentPlan = request.PaymentPlan,
+                PaymentMethod = request.PaymentMethod,
                 SubscriptionStatus = "PendingPayment",
                 IsActive = false
             });

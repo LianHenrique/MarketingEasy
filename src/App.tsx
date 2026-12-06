@@ -193,6 +193,8 @@ export default function App() {
             <h3>Plano de pagamento</h3>
             <label>Escolha seu plano<select name="paymentPlan" required defaultValue="Essencial"><option>Essencial</option><option>Profissional</option><option>Premium</option></select></label>
             <p className="form-footnote">Os valores e benefícios dos planos serão definidos antes de ativarmos a cobrança.</p>
+            <h3>Forma de pagamento</h3>
+            <label>Como deseja pagar?<select name="paymentMethod" required defaultValue="Pix"><option>Pix</option><option>Cartão</option><option>Boleto</option></select></label>
             <h3>Dados para cobrança</h3>
             <label>Nome / razão social<input name="billingName" required placeholder="Titular da cobrança" /></label>
             <div className="form-row"><label>CPF/CNPJ de cobrança<input name="billingTaxId" required placeholder="Documento fiscal" /></label><label>E-mail de cobrança<input name="billingEmail" type="email" required placeholder="financeiro@email.com" /></label></div>

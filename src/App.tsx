@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import {
   ArrowRight, BadgeCheck, Bookmark, Check, Compass, Facebook, Globe, Heart,
-  Instagram, MapPin, Menu, MessageCircle, Phone, Plus, Search, ShoppingBag,
+  Instagram, MapPin, Menu, MessageCircle, Phone, Plus, Search,
   Sparkles, Store, X
 } from "lucide-react";
 

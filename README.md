@@ -1,21 +1,20 @@
 # MarketingEasy
 
-**MarketingEasy** é uma plataforma de descoberta de produtos e divulgação de pequenas marcas. A proposta combina um feed de descobertas, vitrines individuais e ferramentas para lojistas.
+MarketingEasy é uma plataforma de descoberta de produtos e divulgação de pequenas marcas, combinando feed público, vitrines de lojas e ferramentas para lojistas.
 
 ## Modelo de negócio
 
-- **Consumidores:** acesso gratuito para descobrir produtos, acompanhar lojas e entrar em contato com vendedores.
-- **Lojistas e criadores:** assinatura para manter a loja ativa, com possibilidade de comissão sobre vendas realizadas pela plataforma.
-- Os valores da assinatura, percentual de comissão, regras de cobrança, cancelamentos e repasses ainda serão definidos antes da integração financeira.
+- **Consumidores:** acesso gratuito para descobrir produtos e lojas.
+- **Lojistas e criadores:** assinatura para manter a loja ativa.
+- **Vendas pela plataforma:** comissão por venda, com regras e percentual a definir.
 
 ## Tecnologias
 
-- React + TypeScript
-- Vite
-- CSS responsivo
-- Lucide React
+- Frontend: React, TypeScript, Vite e CSS responsivo.
+- Backend: ASP.NET Core 10, Entity Framework Core e SQL Server.
+- Autenticação: JWT e hash de senha BCrypt.
 
-## Executar localmente
+## Rodar o frontend
 
 Requer Node.js 20 ou superior.
 
@@ -24,25 +23,20 @@ npm install
 npm run dev
 ```
 
-Para validar a versão de produção:
+## Rodar a API
 
-```bash
-npm run build
-npm run preview
-```
+Requer .NET SDK 10 e SQL Server. Consulte [o guia da API](backend/MarketingEasy.Api/README.md). Copie `appsettings.example.json` para `appsettings.Development.json` e configure seus próprios segredos localmente.
 
-## Estado atual
+## Estado do projeto
 
-Esta é a primeira versão visual/interativa (MVP de frontend). O catálogo inicial contém dados demonstrativos. Busca, filtros, curtidas, itens salvos e publicação local funcionam no navegador, mas ainda não há persistência em servidor, contas reais, painel de lojista ou pagamentos.
+- [x] Primeira interface responsiva de descoberta de produtos.
+- [x] Busca, categorias, curtidas e itens salvos na demonstração.
+- [x] Formulário de publicação local para testar a experiência.
+- [x] Estrutura inicial da API, modelos SQL, autenticação JWT e endpoints de lojas/produtos.
+- [ ] Conectar o frontend à API.
+- [ ] Testes automatizados e migrations de banco.
+- [ ] Upload real de imagens e painel de lojista.
+- [ ] Assinaturas, comissões, pagamentos e webhooks.
+- [ ] Moderação, denúncias e ferramentas administrativas.
 
-## Próximas etapas
-
-1. Criar API ASP.NET Core e banco de dados relacional.
-2. Implementar autenticação, perfis e permissões (cliente, lojista e administrador).
-3. Criar gestão de lojas, produtos, imagens e publicações.
-4. Implementar feed, busca e acompanhamento de lojas.
-5. Definir planos, período de teste, comissão e regras comerciais.
-6. Integrar um provedor de pagamentos para assinaturas e cobranças por venda, com webhooks e controle de inadimplência.
-7. Adicionar moderação, denúncias, políticas de privacidade e proteção contra fraude.
-
-> Importante: a interface atual é uma demonstração e não processa pagamentos nem recebe publicações de outros usuários.
+**Aviso:** a publicação no frontend ainda é local, sem persistência compartilhada. A API inicial permite cadastro, login, criação de lojas e publicação/consulta de produtos, mas ainda precisa ser executada e validada em ambiente local. Nenhum pagamento é processado nesta versão.

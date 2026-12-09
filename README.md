@@ -18,7 +18,7 @@ Plataforma de descoberta de produtos e divulgação de pequenas marcas, conectan
 - [x] Estrutura da API para armazenar os dados dos dois tipos de cadastro.
 - [x] Janela de detalhes do anúncio com perfil do vendedor, endereço e links sociais.
 - [x] API pública para consultar os dados públicos da loja pelo slug.
-- [ ] Conectar o catálogo demonstrativo a anúncios reais da API.
+- [x] Carregar anúncios reais da API, com busca por nome, loja ou categoria na primeira página do catálogo.
 - [ ] Checkout/assinaturas, comissão, webhooks e ativação automática da loja.
 - [ ] Migrations, testes, upload de imagens e painel de lojista.
 
@@ -46,4 +46,4 @@ Requer .NET SDK 10 e SQL Server. Consulte [o guia da API](backend/MarketingEasy.
 
 ## Importante
 
-O cadastro de loja armazena a escolha do plano e os dados de faturamento, mas **não cobra nem ativa a loja automaticamente**. A integração com um provedor de pagamentos ainda precisa ser feita. Não colete nem armazene dados brutos de cartão. O catálogo contém anúncios demonstrativos e não está completamente ligado ao banco de dados.
+O cadastro de loja armazena a escolha do plano e os dados de faturamento, mas **não cobra nem ativa a loja automaticamente**. A integração com um provedor de pagamentos ainda precisa ser feita. Não colete nem armazene dados brutos de cartão. O catálogo público consulta `/api/products` e exibe os produtos publicados por lojas ativas.

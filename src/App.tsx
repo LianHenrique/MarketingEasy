@@ -16,6 +16,15 @@ type SellerInfo = {
 };
 
 const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+const normalizeSearch = (value: string) =>
+  value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("pt-BR");
+
+type CatalogProduct = {
+  id: string; name: string; storeName: string; storeSlug: string; category: string;
+  price: number; imageUrl?: string | null; description?: string | null;
+};
+type CatalogState = "loading" | "ready" | "error" | "unconfigured";
+
 const emptySeller: SellerInfo = {
   name: "", description: "", phone: "", whatsapp: "", instagram: "", facebook: "",
   tiktok: "", website: "", street: "", number: "", district: "", city: "", state: "", postalCode: ""
@@ -25,7 +34,8 @@ const money = (value: number) => value.toLocaleString("pt-BR", { style: "currenc
 
 export default function App() {
   const [products, setProducts] = useState<Product[]>([]);
-  const [loadingProducts, setLoadingProducts] = useState(true);
+  const [catalogState, setCatalogState] = useState<CatalogState>(API_URL ? "loading" : "unconfigured");
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [category, setCategory] = useState("Tudo");
   const [query, setQuery] = useState("");
   const [favorites, setFavorites] = useState<string[]>([]);
@@ -39,18 +49,16 @@ export default function App() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    if (!API_URL) return;
+    const controller = new AbortController();
+
     const loadProducts = async () => {
-      if (!API_URL) {
-        setLoadingProducts(false);
-        setNotice("A API não está configurada. Configure VITE_API_URL para carregar os produtos cadastrados.");
-        return;
-      }
       try {
-        const response = await fetch(`${API_URL}/api/products`);
-        if (!response.ok) throw new Error("Não foi possível carregar os produtos.");
-        const result = await response.json();
-        const items = Array.isArray(result) ? result : result.items ?? [];
-        setProducts(items.map((item: any) => ({
+        const response = await fetch(`${API_URL}/api/products`, { signal: controller.signal });
+        if (!response.ok) throw new Error("Falha ao carregar o catálogo.");
+        const result: { items: CatalogProduct[] } | CatalogProduct[] = await response.json();
+        const items = Array.isArray(result) ? result : result.items;
+        const catalog = items.map((item) => ({
           id: String(item.id),
           name: item.name,
           shop: item.storeName,
@@ -60,22 +68,29 @@ export default function App() {
           image: item.imageUrl || "",
           description: item.description || "",
           likes: 0
-        })));
-      } catch (error) {
-        setNotice(error instanceof Error ? error.message : "Falha ao carregar produtos.");
-      } finally {
-        setLoadingProducts(false);
+        }));
+
+        if (controller.signal.aborted) return;
+        setProducts(catalog);
+        setCatalogState("ready");
+      } catch {
+        if (!controller.signal.aborted) setCatalogState("error");
       }
     };
-    loadProducts();
-  }, []);
 
-  const filtered = useMemo(() => products.filter((product) => {
-    const matchesCategory = category === "Tudo" || product.category === category;
-    const term = query.trim().toLocaleLowerCase("pt-BR");
-    const matchesQuery = !term || [product.name, product.shop, product.category].some((item) => item.toLocaleLowerCase("pt-BR").includes(term));
-    return matchesCategory && matchesQuery;
-  }), [products, category, query]);
+    void loadProducts();
+    return () => controller.abort();
+  }, [catalogAttempt]);
+
+  const filtered = useMemo(() => {
+    const term = normalizeSearch(query.trim());
+    return products.filter((product) => {
+      const matchesCategory = category === "Tudo" || product.category === category;
+      const matchesQuery = !term || [product.name, product.shop, product.category]
+        .some((value) => normalizeSearch(value).includes(term));
+      return matchesCategory && matchesQuery;
+    });
+  }, [products, category, query]);
 
   const openRegistration = (type: "customer" | "seller") => {
     setAccountType(type);
@@ -182,13 +197,35 @@ export default function App() {
         <section className="catalog-section" id="catalogo">
           <div className="section-heading"><div><span className="eyebrow">FEITO POR QUEM AMA O QUE FAZ</span><h2>Descobertas para chamar de suas</h2><p>Produtos e marcas que merecem entrar no seu radar.</p></div></div>
           <div className="product-grid">
-            {!loadingProducts && filtered.map((product) => <article className="product-card" key={product.id}>
+            {catalogState === "ready" && filtered.map((product) => <article className="product-card" key={product.id}>
               <div className="product-image" role="button" tabIndex={0} onClick={() => openProductDetails(product)} onKeyDown={(event) => { if (event.key === "Enter") openProductDetails(product); }}><img src={product.image} alt={product.name} loading="lazy" />{product.badge && <span className="product-badge">{product.badge}</span>}<button className={favorites.includes(product.id) ? "favorite-button liked" : "favorite-button"} aria-label="Curtir produto" onClick={(event) => { event.stopPropagation(); setFavorites((items) => items.includes(product.id) ? items.filter((id) => id !== product.id) : [...items, product.id]); }}><Heart size={18} fill={favorites.includes(product.id) ? "currentColor" : "none"} /></button><button className={saved.includes(product.id) ? "save-button saved" : "save-button"} aria-label="Salvar produto" onClick={(event) => { event.stopPropagation(); setSaved((items) => items.includes(product.id) ? items.filter((id) => id !== product.id) : [...items, product.id]); }}><Bookmark size={17} fill={saved.includes(product.id) ? "currentColor" : "none"} /></button></div>
               <div className="product-info"><span className="product-category">{product.category}</span><h3>{product.name}</h3><p className="shop-name"><Store size={13} /> {product.shop} <BadgeCheck size={13} className="verified" /></p><p className="product-description">{product.description}</p><div className="product-bottom"><strong>{money(product.price)}</strong><button className="discover-button" onClick={() => openProductDetails(product)}><Store size={15} /> Ver vendedor</button></div><div className="product-likes"><Heart size={13} /> {product.likes + (favorites.includes(product.id) ? 1 : 0)} pessoas gostaram</div></div>
             </article>)}
           </div>
-          {!loadingProducts && filtered.length === 0 && <div className="empty-state"><Search size={28} /><h3>{products.length === 0 ? "Ainda não há produtos cadastrados" : "Nenhum resultado por aqui"}</h3><p>{products.length === 0 ? "Os produtos publicados pelas lojas ativas aparecerão aqui." : "Tente outra busca ou escolha uma categoria diferente."}</p><button className="button button-primary" onClick={() => { setCategory("Tudo"); setQuery(""); }}>Limpar filtros</button></div>}
-          {loadingProducts ? <div className="load-more"><span>Carregando produtos cadastrados...</span></div> : products.length > 0 ? <div className="load-more"><span>Você chegou ao fim das descobertas por enquanto.</span><Sparkles size={16} /></div> : null}
+          <div aria-live="polite">
+            {catalogState === "loading" && <div className="load-more">Carregando produtos...</div>}
+            {catalogState === "unconfigured" && <div className="empty-state">
+              <h3>Catálogo indisponível</h3>
+              <p>A conexão com o catálogo ainda não foi configurada.</p>
+            </div>}
+            {catalogState === "error" && <div className="empty-state">
+              <h3>Não foi possível carregar o catálogo</h3>
+              <button className="button button-primary" onClick={() => {
+                setCatalogState("loading");
+                setCatalogAttempt((attempt) => attempt + 1);
+              }}>Tentar novamente</button>
+            </div>}
+            {catalogState === "ready" && products.length === 0 && <div className="empty-state">
+              <h3>Ainda não há produtos cadastrados</h3>
+              <p>Os produtos publicados pelas lojas ativas aparecerão aqui.</p>
+            </div>}
+            {catalogState === "ready" && products.length > 0 && filtered.length === 0 && <div className="empty-state">
+              <Search size={28} aria-hidden="true" />
+              <h3>Nenhum produto encontrado</h3>
+              <p>Tente outra busca ou escolha uma categoria diferente.</p>
+              <button className="button button-primary" onClick={() => { setCategory("Tudo"); setQuery(""); }}>Limpar filtros</button>
+            </div>}
+          </div>
         </section>
 
         <section className="seller-banner" id="lojas"><div className="seller-icon"><Store size={25} /></div><div><span className="eyebrow">SUA MARCA TEM ESPAÇO AQUI</span><h2>Você cria. O mundo descobre.</h2><p>Cadastre sua loja, escolha seu plano e apresente seus produtos para novos públicos.</p></div><button className="button button-light" onClick={() => openRegistration("seller")}>Quero cadastrar minha loja <ArrowRight size={17} /></button><div className="banner-decoration">✳</div></section>

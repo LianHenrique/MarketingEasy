@@ -18,7 +18,7 @@ Plataforma de descoberta de produtos e divulgação de pequenas marcas, conectan
 - [x] Estrutura da API para armazenar os dados dos dois tipos de cadastro.
 - [x] Janela de detalhes do anúncio com perfil do vendedor, endereço e links sociais.
 - [x] API pública para consultar os dados públicos da loja pelo slug.
-- [x] Carregar anúncios reais da API, com busca por nome, loja ou categoria na primeira página do catálogo.
+- [x] Carregar anúncios reais da API, com busca sem distinção de acentos por nome, descrição, loja ou categoria e navegação entre páginas.
 - [ ] Checkout/assinaturas, comissão, webhooks e ativação automática da loja.
 - [ ] Migrations, testes, upload de imagens e painel de lojista.
 

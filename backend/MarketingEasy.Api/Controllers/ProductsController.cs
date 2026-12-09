@@ -20,15 +20,29 @@ public sealed class ProductsController(MarketingEasyDbContext db) : ControllerBa
         pageSize = Math.Clamp(pageSize, 1, 60);
         var query = db.Products.AsNoTracking().Where(product => product.IsPublished && product.Store.IsActive);
         if (!string.IsNullOrWhiteSpace(search))
-            query = query.Where(product => product.Name.Contains(search) || product.Description.Contains(search) || product.Store.Name.Contains(search));
+        {
+            var term = search.Trim();
+            const string searchCollation = "Latin1_General_100_CI_AI";
+            query = query.Where(product =>
+                EF.Functions.Collate(product.Name, searchCollation).Contains(term) ||
+                EF.Functions.Collate(product.Description, searchCollation).Contains(term) ||
+                EF.Functions.Collate(product.Store.Name, searchCollation).Contains(term) ||
+                EF.Functions.Collate(product.Category, searchCollation).Contains(term));
+        }
         if (!string.IsNullOrWhiteSpace(category))
             query = query.Where(product => product.Category == category);
 
-        var total = await query.CountAsync();
+        var cancellationToken = HttpContext.RequestAborted;
+        var total = await query.CountAsync(cancellationToken);
+        var offset = ((long)page - 1) * pageSize;
+        if (offset >= total)
+            return Ok(new { items = Array.Empty<ProductResponse>(), page, pageSize, total });
+
         var items = await query.OrderByDescending(product => product.CreatedAtUtc)
-            .Skip((page - 1) * pageSize).Take(pageSize)
+            .ThenByDescending(product => product.Id)
+            .Skip((int)offset).Take(pageSize)
             .Select(product => new ProductResponse(product.Id, product.Name, product.Description, product.Category, product.Price, product.ImageUrl, product.CreatedAtUtc, product.Store.Name, product.Store.Slug))
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
         return Ok(new { items, page, pageSize, total });
     }
 

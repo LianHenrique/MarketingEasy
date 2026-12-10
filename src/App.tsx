@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   ArrowRight, BadgeCheck, Bookmark, Check, Compass, Facebook, Globe, Heart,
   Instagram, MapPin, Menu, MessageCircle, Phone, Plus, Search,
@@ -16,6 +16,13 @@ type SellerInfo = {
 };
 
 const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+type CatalogProduct = {
+  id: string; name: string; storeName: string; storeSlug: string; category: string;
+  price: number; imageUrl?: string | null; description?: string | null;
+};
+type CatalogResponse = { items: CatalogProduct[]; page: number; pageSize: number; total: number };
+type CatalogState = "loading" | "ready" | "error" | "unconfigured";
+
 const emptySeller: SellerInfo = {
   name: "", description: "", phone: "", whatsapp: "", instagram: "", facebook: "",
   tiktok: "", website: "", street: "", number: "", district: "", city: "", state: "", postalCode: ""
@@ -25,9 +32,12 @@ const money = (value: number) => value.toLocaleString("pt-BR", { style: "currenc
 
 export default function App() {
   const [products, setProducts] = useState<Product[]>([]);
-  const [loadingProducts, setLoadingProducts] = useState(true);
+  const [catalogState, setCatalogState] = useState<CatalogState>(API_URL ? "loading" : "unconfigured");
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [category, setCategory] = useState("Tudo");
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageCount, setPageCount] = useState(0);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [saved, setSaved] = useState<string[]>([]);
   const [showRegister, setShowRegister] = useState(false);
@@ -39,18 +49,18 @@ export default function App() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    if (!API_URL) return;
+    const controller = new AbortController();
+    const params = new URLSearchParams({ page: String(page) });
+    if (query.trim()) params.set("search", query.trim());
+    if (category !== "Tudo") params.set("category", category);
+
     const loadProducts = async () => {
-      if (!API_URL) {
-        setLoadingProducts(false);
-        setNotice("A API não está configurada. Configure VITE_API_URL para carregar os produtos cadastrados.");
-        return;
-      }
       try {
-        const response = await fetch(`${API_URL}/api/products`);
-        if (!response.ok) throw new Error("Não foi possível carregar os produtos.");
-        const result = await response.json();
-        const items = Array.isArray(result) ? result : result.items ?? [];
-        setProducts(items.map((item: any) => ({
+        const response = await fetch(`${API_URL}/api/products?${params}`, { signal: controller.signal });
+        if (!response.ok) throw new Error("Falha ao carregar o catálogo.");
+        const result: CatalogResponse = await response.json();
+        const catalog = result.items.map((item) => ({
           id: String(item.id),
           name: item.name,
           shop: item.storeName,
@@ -60,22 +70,44 @@ export default function App() {
           image: item.imageUrl || "",
           description: item.description || "",
           likes: 0
-        })));
-      } catch (error) {
-        setNotice(error instanceof Error ? error.message : "Falha ao carregar produtos.");
-      } finally {
-        setLoadingProducts(false);
+        }));
+
+        if (controller.signal.aborted) return;
+        const lastPage = Math.ceil(result.total / result.pageSize);
+        if (page > Math.max(1, lastPage)) {
+          setPage(Math.max(1, lastPage));
+          return;
+        }
+        setPageCount(lastPage);
+        setProducts(catalog);
+        setCatalogState("ready");
+      } catch {
+        if (!controller.signal.aborted) setCatalogState("error");
       }
     };
-    loadProducts();
-  }, []);
 
-  const filtered = useMemo(() => products.filter((product) => {
-    const matchesCategory = category === "Tudo" || product.category === category;
-    const term = query.trim().toLocaleLowerCase("pt-BR");
-    const matchesQuery = !term || [product.name, product.shop, product.category].some((item) => item.toLocaleLowerCase("pt-BR").includes(term));
-    return matchesCategory && matchesQuery;
-  }), [products, category, query]);
+    const timer = window.setTimeout(() => void loadProducts(), 250);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [catalogAttempt, category, page, query]);
+
+  const changeFilters = (nextQuery: string, nextCategory: string) => {
+    if (query === nextQuery && category === nextCategory && page === 1) return;
+    if (API_URL) setCatalogState("loading");
+    setQuery(nextQuery);
+    setCategory(nextCategory);
+    setPage(1);
+  };
+
+  const changePage = (nextPage: number) => {
+    setCatalogState("loading");
+    setPage(nextPage);
+    document.getElementById("catalogo")?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  const hasFilters = Boolean(query.trim()) || category !== "Tudo";
 
   const openRegistration = (type: "customer" | "seller") => {
     setAccountType(type);
@@ -163,7 +195,7 @@ export default function App() {
             <span className="eyebrow"><span className="eyebrow-dot" /> UM UNIVERSO DE POSSIBILIDADES</span>
             <h1>Boas ideias merecem <em>ser encontradas.</em></h1>
             <p>Descubra produtos únicos, conheça pequenas marcas e encontre quem transforma criatividade em coisas incríveis.</p>
-            <div className="hero-search"><Search size={19} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="O que você está procurando?" aria-label="Buscar produtos e lojas" /><button onClick={() => document.getElementById("catalogo")?.scrollIntoView({ behavior: "smooth" })}>Buscar</button></div>
+            <div className="hero-search"><Search size={19} /><input value={query} onChange={(event) => changeFilters(event.target.value, category)} placeholder="O que você está procurando?" aria-label="Buscar produtos e lojas" /><button onClick={() => document.getElementById("catalogo")?.scrollIntoView({ behavior: "smooth" })}>Buscar</button></div>
             <div className="hero-proof"><div className="avatar-stack"><span>J</span><span>M</span><span>A</span><span>+</span></div><span><strong>Exploração gratuita</strong> — sem precisar criar conta.</span></div>
           </div>
           <div className="hero-art">
@@ -175,20 +207,47 @@ export default function App() {
         </section>
 
         <section className="category-section" aria-label="Categorias">
-          <div className="section-heading compact"><div><span className="eyebrow">EXPLORE DO SEU JEITO</span><h2>Encontre o que combina com você</h2></div><button className="text-link" onClick={() => { setCategory("Tudo"); setQuery(""); }}>Ver tudo <ArrowRight size={16} /></button></div>
-          <div className="category-list">{categories.map((item, index) => <button key={item} className={category === item ? "category-chip selected" : "category-chip"} onClick={() => setCategory(item)}><span className="category-emoji">{["✳", "◈", "✿", "⌂", "☕", "✧", "▤"][index]}</span>{item}</button>)}</div>
+          <div className="section-heading compact"><div><span className="eyebrow">EXPLORE DO SEU JEITO</span><h2>Encontre o que combina com você</h2></div><button className="text-link" onClick={() => { changeFilters("", "Tudo"); }}>Ver tudo <ArrowRight size={16} /></button></div>
+          <div className="category-list">{categories.map((item, index) => <button key={item} className={category === item ? "category-chip selected" : "category-chip"} aria-pressed={category === item} onClick={() => changeFilters(query, item)}><span className="category-emoji">{["✳", "◈", "✿", "⌂", "☕", "✧", "▤"][index]}</span>{item}</button>)}</div>
         </section>
 
         <section className="catalog-section" id="catalogo">
           <div className="section-heading"><div><span className="eyebrow">FEITO POR QUEM AMA O QUE FAZ</span><h2>Descobertas para chamar de suas</h2><p>Produtos e marcas que merecem entrar no seu radar.</p></div></div>
           <div className="product-grid">
-            {!loadingProducts && filtered.map((product) => <article className="product-card" key={product.id}>
+            {catalogState === "ready" && products.map((product) => <article className="product-card" key={product.id}>
               <div className="product-image" role="button" tabIndex={0} onClick={() => openProductDetails(product)} onKeyDown={(event) => { if (event.key === "Enter") openProductDetails(product); }}><img src={product.image} alt={product.name} loading="lazy" />{product.badge && <span className="product-badge">{product.badge}</span>}<button className={favorites.includes(product.id) ? "favorite-button liked" : "favorite-button"} aria-label="Curtir produto" onClick={(event) => { event.stopPropagation(); setFavorites((items) => items.includes(product.id) ? items.filter((id) => id !== product.id) : [...items, product.id]); }}><Heart size={18} fill={favorites.includes(product.id) ? "currentColor" : "none"} /></button><button className={saved.includes(product.id) ? "save-button saved" : "save-button"} aria-label="Salvar produto" onClick={(event) => { event.stopPropagation(); setSaved((items) => items.includes(product.id) ? items.filter((id) => id !== product.id) : [...items, product.id]); }}><Bookmark size={17} fill={saved.includes(product.id) ? "currentColor" : "none"} /></button></div>
               <div className="product-info"><span className="product-category">{product.category}</span><h3>{product.name}</h3><p className="shop-name"><Store size={13} /> {product.shop} <BadgeCheck size={13} className="verified" /></p><p className="product-description">{product.description}</p><div className="product-bottom"><strong>{money(product.price)}</strong><button className="discover-button" onClick={() => openProductDetails(product)}><Store size={15} /> Ver vendedor</button></div><div className="product-likes"><Heart size={13} /> {product.likes + (favorites.includes(product.id) ? 1 : 0)} pessoas gostaram</div></div>
             </article>)}
           </div>
-          {!loadingProducts && filtered.length === 0 && <div className="empty-state"><Search size={28} /><h3>{products.length === 0 ? "Ainda não há produtos cadastrados" : "Nenhum resultado por aqui"}</h3><p>{products.length === 0 ? "Os produtos publicados pelas lojas ativas aparecerão aqui." : "Tente outra busca ou escolha uma categoria diferente."}</p><button className="button button-primary" onClick={() => { setCategory("Tudo"); setQuery(""); }}>Limpar filtros</button></div>}
-          {loadingProducts ? <div className="load-more"><span>Carregando produtos cadastrados...</span></div> : products.length > 0 ? <div className="load-more"><span>Você chegou ao fim das descobertas por enquanto.</span><Sparkles size={16} /></div> : null}
+          <div aria-live="polite">
+            {catalogState === "loading" && <div className="load-more">Carregando produtos...</div>}
+            {catalogState === "unconfigured" && <div className="empty-state">
+              <h3>Catálogo indisponível</h3>
+              <p>A conexão com o catálogo ainda não foi configurada.</p>
+            </div>}
+            {catalogState === "error" && <div className="empty-state">
+              <h3>Não foi possível carregar o catálogo</h3>
+              <button className="button button-primary" onClick={() => {
+                setCatalogState("loading");
+                setCatalogAttempt((attempt) => attempt + 1);
+              }}>Tentar novamente</button>
+            </div>}
+            {catalogState === "ready" && products.length === 0 && !hasFilters && <div className="empty-state">
+              <h3>Ainda não há produtos cadastrados</h3>
+              <p>Os produtos publicados pelas lojas ativas aparecerão aqui.</p>
+            </div>}
+            {catalogState === "ready" && products.length === 0 && hasFilters && <div className="empty-state">
+              <Search size={28} aria-hidden="true" />
+              <h3>Nenhum produto encontrado</h3>
+              <p>Tente outra busca ou escolha uma categoria diferente.</p>
+              <button className="button button-primary" onClick={() => { changeFilters("", "Tudo"); }}>Limpar filtros</button>
+            </div>}
+          </div>
+          {catalogState === "ready" && pageCount > 1 && <nav className="load-more" aria-label="Páginas do catálogo">
+            <button className="button button-ghost" disabled={page === 1} onClick={() => changePage(page - 1)}>Anterior</button>
+            <span>Página {page} de {pageCount}</span>
+            <button className="button button-ghost" disabled={page === pageCount} onClick={() => changePage(page + 1)}>Próxima</button>
+          </nav>}
         </section>
 
         <section className="seller-banner" id="lojas"><div className="seller-icon"><Store size={25} /></div><div><span className="eyebrow">SUA MARCA TEM ESPAÇO AQUI</span><h2>Você cria. O mundo descobre.</h2><p>Cadastre sua loja, escolha seu plano e apresente seus produtos para novos públicos.</p></div><button className="button button-light" onClick={() => openRegistration("seller")}>Quero cadastrar minha loja <ArrowRight size={17} /></button><div className="banner-decoration">✳</div></section>

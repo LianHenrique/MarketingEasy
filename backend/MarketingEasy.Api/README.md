@@ -73,5 +73,5 @@ Use `accountType: "seller"` e envie também os campos comerciais, endereço da l
 
 - Os planos estão cadastrados como opções, mas valores, benefícios, recorrência, checkout e comissão ainda precisam ser definidos e integrados.
 - Não existe integração com gateway, webhook ou ativação automática da loja após pagamento.
-- O frontend carrega anúncios demonstrativos; ao abrir um anúncio, tenta buscar os dados reais da loja pela API quando `VITE_API_URL` estiver configurado.
+- O frontend consulta anúncios publicados por lojas ativas com paginação, filtro de categoria e busca sem distinção de acentos. Ao abrir um anúncio, consulta os dados públicos da loja pela API.
 - Upload real de imagens, migrations, testes automatizados, moderação e painel administrativo ainda faltam.

@@ -1,0 +1,99 @@
+name: Integração do catálogo
+
+on:
+  pull_request:
+    paths:
+      - 'backend/**'
+      - '.github/workflows/catalog-integration.yml'
+  push:
+    branches: ['melhoria/catalogo-e-busca']
+    paths:
+      - 'backend/**'
+      - '.github/workflows/catalog-integration.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: 'Y'
+          MSSQL_SA_PASSWORD: 'CatalogTest_12345!'
+        ports: ['1433:1433']
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'CatalogTest_12345!' -C -Q 'SELECT 1' -b"
+          --health-interval 10s --health-timeout 5s --health-retries 12
+    env:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://127.0.0.1:5012
+      ConnectionStrings__DefaultConnection: 'Server=127.0.0.1,1433;Database=MarketingEasyCatalogTest;User ID=sa;Password=CatalogTest_12345!;TrustServerCertificate=True'
+      Jwt__Key: 'local-catalog-integration-test-key-only'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build backend/MarketingEasy.Api --nologo
+      - name: Testar catálogo pela API
+        env:
+          SQL_CONTAINER: ${{ job.services.sql.id }}
+        run: |
+          dotnet backend/MarketingEasy.Api/bin/Debug/net10.0/MarketingEasy.Api.dll > api.log 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..60}; do
+            if curl -fsS http://127.0.0.1:5012/health >/dev/null 2>&1; then break; fi
+            if ! kill -0 "$api_pid" 2>/dev/null; then cat api.log; exit 1; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:5012/health >/dev/null
+          docker exec -i "$SQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'CatalogTest_12345!' -C -b -d MarketingEasyCatalogTest -i /dev/stdin <<'SQL'
+          SET NOCOUNT ON;
+          DECLARE @owner uniqueidentifier = NEWID(), @inactiveOwner uniqueidentifier = NEWID();
+          DECLARE @store uniqueidentifier = NEWID(), @inactiveStore uniqueidentifier = NEWID();
+          INSERT INTO Users (Id, Name, Email, PasswordHash, Role, CreatedAtUtc) VALUES
+            (@owner, N'Teste', N'active@example.test', N'placeholder', N'Seller', SYSUTCDATETIME()),
+            (@inactiveOwner, N'Teste', N'inactive@example.test', N'placeholder', N'Seller', SYSUTCDATETIME());
+          INSERT INTO Stores (Id, OwnerId, Name, Slug, Description, SubscriptionStatus, IsActive, CreatedAtUtc) VALUES
+            (@store, @owner, N'Marca Única', N'marca-unica', N'', N'Active', 1, SYSUTCDATETIME()),
+            (@inactiveStore, @inactiveOwner, N'Inativa', N'inativa', N'', N'Pending', 0, SYSUTCDATETIME());
+          DECLARE @n int = 1;
+          WHILE @n <= 25
+          BEGIN
+            INSERT INTO Products (Id, StoreId, Name, Description, Category, Price, IsPublished, CreatedAtUtc)
+              VALUES (NEWID(), @store, CONCAT(N'Pão ', @n), N'Fermentação natural', N'Alimentos', 10, 1, '2026-01-01');
+            SET @n += 1;
+          END;
+          INSERT INTO Products (Id, StoreId, Name, Description, Category, Price, IsPublished, CreatedAtUtc) VALUES
+            (NEWID(), @store, N'Pão em rascunho', N'', N'Alimentos', 10, 0, SYSUTCDATETIME()),
+            (NEWID(), @inactiveStore, N'Pão de loja inativa', N'', N'Alimentos', 10, 1, SYSUTCDATETIME()),
+            (NEWID(), @store, N'Cartão', N'', N'Papelaria', 10, 1, SYSUTCDATETIME());
+          SQL
+          python3 - <<'PY'
+          import json
+          from urllib.parse import urlencode
+          from urllib.request import urlopen
+
+          def products(**params):
+              url = 'http://127.0.0.1:5012/api/products?' + urlencode(params)
+              with urlopen(url, timeout=10) as response:
+                  return json.load(response)
+
+          first = products(search='PAO', category='Alimentos')
+          second = products(search='pão', category='Alimentos', page=2)
+          assert (first['total'], len(first['items']), second['total'], len(second['items'])) == (25, 24, 25, 1)
+          first_ids = {item['id'] for item in first['items']}
+          assert len(first_ids) == 24
+          assert second['items'][0]['id'] not in first_ids
+          assert products(search='fermentacao')['total'] == 25
+          assert products(search='marca unica')['total'] == 26
+          assert products(search='papelaria')['total'] == 1
+          assert products(search='pao', category='Papelaria')['total'] == 0
+          assert products(search='pao', page=2147483647)['items'] == []
+          print('Busca, acentos, filtros, visibilidade e paginação passaram no SQL Server.')
+          PY

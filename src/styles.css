@@ -27,3 +27,32 @@
 .seller-socials svg{width:17px;height:17px}
 @media(max-width:760px){.register-modal{padding:27px 21px}.seller-socials{grid-template-columns:1fr 1fr}.register-modal .form-row{grid-template-columns:1fr 1fr}}
 @media(max-width:440px){.register-modal .form-row{grid-template-columns:1fr}.seller-socials{grid-template-columns:1fr 1fr}.account-switch button{font-size:10px}}
+
+.seller-workspace{max-width:950px;margin:0 auto;padding:48px 24px;color:var(--ink)}
+.seller-workspace h1{font:800 clamp(28px,5vw,44px) Manrope,sans-serif;margin:0}
+.seller-form{display:grid;gap:14px;max-width:520px}
+.seller-form .button,.seller-workspace>.button{justify-self:start}
+.seller-form label{display:grid;gap:6px;font-weight:700}
+.seller-form input,.seller-form textarea,.seller-form select{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:white;color:inherit}
+.seller-editor{margin:22px 0;padding:20px;background:white;border:1px solid var(--line);border-radius:12px}
+.seller-editor h2,.seller-products h2{margin:0;font:800 17px Manrope,sans-serif}
+.seller-products{list-style:none;margin:24px 0;padding:0;display:grid;gap:10px}
+.seller-products li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:16px;padding:16px;background:white;border:1px solid var(--line);border-radius:12px}
+.seller-products p{margin:4px 0 0;color:var(--muted);overflow-wrap:anywhere}
+.seller-products h2{overflow-wrap:anywhere}
+.seller-product-actions{display:flex;gap:8px;flex-wrap:wrap}
+.seller-error,.seller-delete{color:#9a2a2a}
+.seller-empty{margin-top:20px}
+@media(max-width:600px){.seller-products li{grid-template-columns:1fr auto}.seller-products .seller-product-actions{grid-column:1/-1}}
+
+.account-details{display:grid;gap:14px;max-width:580px;margin:0 0 24px;padding:20px;border:1px solid var(--line);border-radius:12px;background:white}
+.account-details dt{font-weight:700}
+.account-details dd{margin:4px 0 0;color:var(--muted);overflow-wrap:anywhere}
+
+.account-login{padding:24px;border:1px solid var(--line);border-radius:16px;background:white}
+.login-methods{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border:1px solid var(--line);border-radius:10px}
+.login-methods button{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px;border:0;border-radius:7px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.login-methods button[aria-pressed=true]{background:#eaf1e6;color:#244328;font-weight:700}
+.login-password{position:relative;display:block}
+.login-password input{padding-right:48px}
+.login-password .icon-button{position:absolute;right:4px;top:50%;transform:translateY(-50%)}

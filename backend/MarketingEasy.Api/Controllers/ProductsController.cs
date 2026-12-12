@@ -71,21 +71,97 @@ public sealed class ProductsController(MarketingEasyDbContext db) : ControllerBa
     [HttpPost]
     public async Task<ActionResult<ProductResponse>> Create(CreateProductRequest request)
     {
-        if (request.Price <= 0 || string.IsNullOrWhiteSpace(request.Name))
-            return BadRequest(new { message = "Informe um nome e um preço maior que zero." });
-
-        var ownerId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        if (!IsValidProduct(request))
+            return BadRequest(new { message = InvalidProductMessage });
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var ownerId))
+            return Unauthorized();
         var store = await db.Stores.SingleOrDefaultAsync(item => item.OwnerId == ownerId && item.IsActive);
         if (store is null) return Conflict(new { message = "Sua loja precisa estar ativa após a confirmação do plano para publicar produtos." });
 
-        var product = new Product
-        {
-            StoreId = store.Id, Name = request.Name.Trim(), Description = request.Description.Trim(),
-            Category = request.Category.Trim(), Price = request.Price, ImageUrl = request.ImageUrl
-        };
+        var product = new Product { StoreId = store.Id };
+        ApplyProductDetails(product, request);
         db.Products.Add(product);
         await db.SaveChangesAsync();
         var response = new ProductResponse(product.Id, product.Name, product.Description, product.Category, product.Price, product.ImageUrl, product.CreatedAtUtc, store.Name, store.Slug);
         return Created($"/api/products/{product.Id}", response);
+    }
+
+    [Authorize(Roles = "Seller")]
+    [HttpGet("mine")]
+    public async Task<IActionResult> Mine(CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var ownerId))
+            return Unauthorized();
+
+        var store = await db.Stores.AsNoTracking().Where(item => item.OwnerId == ownerId)
+            .Select(item => new { item.Name, item.IsActive })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (store is null)
+            return NotFound(new { message = "Nenhuma loja foi encontrada para esta conta." });
+
+        var products = await db.Products.AsNoTracking()
+            .Where(product => product.Store.OwnerId == ownerId)
+            .OrderByDescending(product => product.CreatedAtUtc)
+            .ThenByDescending(product => product.Id)
+            .Select(product => new { product.Id, product.Name, product.Description, product.Category, product.Price, product.ImageUrl, product.IsPublished })
+            .ToListAsync(cancellationToken);
+        return Ok(new { store.Name, store.IsActive, products });
+    }
+
+    [Authorize(Roles = "Seller")]
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> Update(Guid id, CreateProductRequest request, CancellationToken cancellationToken)
+    {
+        if (!IsValidProduct(request))
+            return BadRequest(new { message = InvalidProductMessage });
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var ownerId))
+            return Unauthorized();
+
+        var product = await db.Products.SingleOrDefaultAsync(
+            item => item.Id == id && item.Store.OwnerId == ownerId, cancellationToken);
+        if (product is null)
+            return NotFound(new { message = "Produto não encontrado." });
+
+        ApplyProductDetails(product, request);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return NotFound(new { message = "Produto não encontrado." });
+        }
+        return NoContent();
+    }
+
+    [Authorize(Roles = "Seller")]
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var ownerId))
+            return Unauthorized();
+
+        var deleted = await db.Products.Where(item => item.Id == id && item.Store.OwnerId == ownerId)
+            .ExecuteDeleteAsync(cancellationToken);
+        return deleted == 0 ? NotFound(new { message = "Produto não encontrado." }) : NoContent();
+    }
+
+    private const string InvalidProductMessage =
+        "Informe nome, categoria, preço válido em reais e uma URL de imagem HTTP ou HTTPS, se houver.";
+
+    private static bool IsValidProduct(CreateProductRequest request) =>
+        !string.IsNullOrWhiteSpace(request.Name) && !string.IsNullOrWhiteSpace(request.Category) &&
+        request.Price is > 0 and <= 9999999999999999.99m && decimal.Round(request.Price, 2) == request.Price &&
+        (string.IsNullOrWhiteSpace(request.ImageUrl) ||
+            (Uri.TryCreate(request.ImageUrl.Trim(), UriKind.Absolute, out var image) &&
+                (image.Scheme == Uri.UriSchemeHttp || image.Scheme == Uri.UriSchemeHttps)));
+
+    private static void ApplyProductDetails(Product product, CreateProductRequest request)
+    {
+        product.Name = request.Name.Trim();
+        product.Description = request.Description?.Trim() ?? "";
+        product.Category = request.Category.Trim();
+        product.Price = request.Price;
+        product.ImageUrl = string.IsNullOrWhiteSpace(request.ImageUrl) ? null : request.ImageUrl.Trim();
     }
 }

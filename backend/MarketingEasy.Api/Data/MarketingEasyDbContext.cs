@@ -9,8 +9,15 @@ public sealed class MarketingEasyDbContext(DbContextOptions<MarketingEasyDbConte
     public DbSet<Store> Stores => Set<Store>();
     public DbSet<Product> Products => Set<Product>();
 
+    public DbSet<StoreCheckout> StoreCheckouts => Set<StoreCheckout>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<StoreCheckout>().HasKey(checkout => checkout.OwnerId);
+        modelBuilder.Entity<StoreCheckout>().HasIndex(checkout => checkout.Slug).IsUnique();
+        modelBuilder.Entity<StoreCheckout>().Property(checkout => checkout.Slug).HasMaxLength(450);
+        modelBuilder.Entity<StoreCheckout>().Property(checkout => checkout.Amount).HasPrecision(18, 2);
+        modelBuilder.Entity<StoreCheckout>().HasOne<User>().WithOne().HasForeignKey<StoreCheckout>(checkout => checkout.OwnerId);
         modelBuilder.Entity<User>().HasIndex(user => user.Email).IsUnique();
         modelBuilder.Entity<Store>().HasIndex(store => store.Slug).IsUnique();
         modelBuilder.Entity<Product>().Property(product => product.Price).HasPrecision(18, 2);

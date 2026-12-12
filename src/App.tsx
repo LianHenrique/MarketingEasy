@@ -1,3 +1,5 @@
+import AccountPage, { type AccountProfile } from "./AccountPage";
+import SellerProducts from "./SellerProducts";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   ArrowRight, BadgeCheck, Bookmark, Check, Compass, Facebook, Globe, Heart,
@@ -44,9 +46,89 @@ export default function App() {
   const [accountType, setAccountType] = useState<"customer" | "seller">("customer");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [selectedSeller, setSelectedSeller] = useState<SellerInfo | null>(null);
+  const [showSellerProducts, setShowSellerProducts] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  const [token, setToken] = useState(() => localStorage.getItem("marketingeasy_token") || localStorage.getItem("marketingeasy_seller_token") || "");
+  const [profile, setProfile] = useState<AccountProfile | null>(null);
+  const [checkingAccount, setCheckingAccount] = useState(Boolean(token));
+  const [profileError, setProfileError] = useState("");
+  const [profileAttempt, setProfileAttempt] = useState(0);
+  const [showAccount, setShowAccount] = useState(false);
+
+  function endSession() {
+    localStorage.removeItem("marketingeasy_token");
+    localStorage.removeItem("marketingeasy_seller_token");
+    localStorage.removeItem("marketingeasy_user");
+    setToken("");
+    setProfile(null);
+    setCheckingAccount(false);
+    setProfileError("");
+    setShowSellerProducts(false);
+  }
+
+  function startSession(nextToken: string) {
+    localStorage.setItem("marketingeasy_token", nextToken);
+    localStorage.removeItem("marketingeasy_seller_token");
+    localStorage.removeItem("marketingeasy_user");
+    setProfile(null);
+    setProfileError("");
+    setCheckingAccount(true);
+    setToken(nextToken);
+    setProfileAttempt((attempt) => attempt + 1);
+  }
+
+  useEffect(() => {
+    if (!token) return;
+    if (!API_URL) {
+      setProfileError("A API de contas está indisponível.");
+      setCheckingAccount(false);
+      return;
+    }
+    const controller = new AbortController();
+
+    async function loadProfile() {
+      try {
+        const response = await fetch(`${API_URL}/api/auth/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        if (response.status === 401 || response.status === 404) {
+          endSession();
+          return;
+        }
+        if (!response.ok) throw new Error("Não foi possível carregar sua conta.");
+        const result: AccountProfile = await response.json();
+        if (!controller.signal.aborted) setProfile(result);
+      } catch {
+        if (!controller.signal.aborted) setProfileError("Não foi possível carregar sua conta.");
+      } finally {
+        if (!controller.signal.aborted) setCheckingAccount(false);
+      }
+    }
+
+    void loadProfile();
+    return () => controller.abort();
+  }, [token, profileAttempt]);
+
+  const openAccount = () => {
+    setShowSellerProducts(false);
+    setShowAccount(true);
+    setMobileMenu(false);
+  };
+  const openProducts = () => {
+    setShowAccount(false);
+    setShowSellerProducts(true);
+    setMobileMenu(false);
+  };
+  const openCatalog = () => {
+    setShowSellerProducts(false);
+    setShowAccount(false);
+  };
+
 
   useEffect(() => {
     if (!API_URL) return;
@@ -110,6 +192,15 @@ export default function App() {
   const hasFilters = Boolean(query.trim()) || category !== "Tudo";
 
   const openRegistration = (type: "customer" | "seller") => {
+    if (type === "seller" && !profile) {
+      openAccount();
+      setNotice("Entre na sua conta ou faça o cadastro de cliente para abrir uma loja.");
+      return;
+    }
+    if (type === "seller" && profile?.role === "Seller") {
+      openProducts();
+      return;
+    }
     setAccountType(type);
     setShowRegister(true);
   };
@@ -122,11 +213,17 @@ export default function App() {
     const form = new FormData(event.currentTarget);
     const payload: Record<string, string> = {};
     form.forEach((value, key) => { payload[key] = String(value); });
-    payload.accountType = accountType;
+    if (accountType === "customer") payload.accountType = "customer";
     setSubmitting(true);
     try {
-      const response = await fetch(`${API_URL}/api/auth/register`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+      const openingStore = accountType === "seller";
+      const endpoint = openingStore ? "/api/stores/checkout" : "/api/auth/register";
+      const response = await fetch(API_URL + endpoint, {
+        method: "POST",
+        headers: openingStore
+          ? { "Content-Type": "application/json", Authorization: `Bearer ${token}` }
+          : { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -136,15 +233,17 @@ export default function App() {
         throw new Error(result.message || validationErrors || "Não foi possível concluir o cadastro.");
       }
 
-      if (result.token) {
-        localStorage.setItem("marketingeasy_token", result.token);
-        localStorage.setItem("marketingeasy_user", JSON.stringify(result.user ?? {}));
+      if (openingStore) {
+        if (typeof result.invoiceUrl !== "string" || !result.invoiceUrl.startsWith("https://")) {
+          throw new Error("O Asaas não retornou o link de pagamento.");
+        }
+        window.location.assign(result.invoiceUrl);
+        return;
       }
-
+      if (typeof result.token === "string") startSession(result.token);
       setShowRegister(false);
-      setNotice(accountType === "seller"
-        ? "Cadastro da loja realizado! Sua conta foi criada e a loja está aguardando a confirmação do pagamento para ser ativada."
-        : "Cadastro de cliente concluído com sucesso!");
+      openAccount();
+      setNotice("Cadastro de cliente concluído com sucesso!");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Falha ao conectar com a API.");
     } finally { setSubmitting(false); }
@@ -176,20 +275,22 @@ export default function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <a className="brand" href="#" aria-label="MarketingEasy início"><span className="brand-mark"><Sparkles size={20} /></span><span>marketing<span className="brand-accent">easy</span><small>DESCUBRA. CONECTE. VALORIZE.</small></span></a>
+        <a className="brand" href="#" onClick={openCatalog} aria-label="MarketingEasy início"><span className="brand-mark"><Sparkles size={20} /></span><span>marketing<span className="brand-accent">easy</span><small>DESCUBRA. CONECTE. VALORIZE.</small></span></a>
         <nav className={mobileMenu ? "main-nav open" : "main-nav"}>
-          <a className="nav-link active" href="#explorar"><Compass size={17} /> Explorar</a>
-          <a className="nav-link" href="#lojas"><Store size={17} /> Para lojas</a>
-          <a className="nav-link" href="#como-funciona">Como funciona</a>
+          <a className="nav-link active" href="#explorar" onClick={openCatalog}><Compass size={17} /> Explorar</a>
+          <a className="nav-link" href="#lojas" onClick={openCatalog}><Store size={17} /> Para lojas</a>
+          <a className="nav-link" href="#como-funciona" onClick={openCatalog}>Como funciona</a>
         </nav>
         <div className="top-actions">
-          <button className="button button-ghost login-button" onClick={() => openRegistration("customer")}>Cadastro de cliente</button>
+          <button className="button button-ghost" aria-pressed={showAccount} onClick={openAccount}>{token ? "Minha conta" : "Entrar"}</button>
+          {profile?.role === "Seller" && <button className="button button-ghost" aria-pressed={showSellerProducts} onClick={openProducts}><Store size={17} /> Meus produtos</button>}
+          {!token && <button className="button button-ghost login-button" onClick={() => openRegistration("customer")}>Cadastro de cliente</button>}
           <button className="button button-primary" onClick={() => openRegistration("seller")}><Plus size={17} /> Cadastrar loja</button>
         </div>
         <button className="icon-button mobile-toggle" aria-label="Abrir menu" onClick={() => setMobileMenu(!mobileMenu)}><Menu /></button>
       </header>
 
-      <main>
+      {showAccount ? <AccountPage apiUrl={API_URL} profile={profile} token={token} onOpenStore={() => openRegistration("seller")} onCreateAccount={() => openRegistration("customer")} checking={checkingAccount} profileError={profileError} onLogin={startSession} onLogout={endSession} onRetry={() => { setProfileError(""); setCheckingAccount(true); setProfileAttempt((attempt) => attempt + 1); }} onProducts={openProducts} /> : showSellerProducts && profile?.role === "Seller" ? <SellerProducts token={token} onSessionExpired={() => { endSession(); openAccount(); }} apiUrl={API_URL} categories={categories.slice(1)} money={money} onCatalogChange={() => setCatalogAttempt((attempt) => attempt + 1)} /> : <main>
         <section className="hero" id="explorar">
           <div className="hero-copy">
             <span className="eyebrow"><span className="eyebrow-dot" /> UM UNIVERSO DE POSSIBILIDADES</span>
@@ -253,19 +354,20 @@ export default function App() {
         <section className="seller-banner" id="lojas"><div className="seller-icon"><Store size={25} /></div><div><span className="eyebrow">SUA MARCA TEM ESPAÇO AQUI</span><h2>Você cria. O mundo descobre.</h2><p>Cadastre sua loja, escolha seu plano e apresente seus produtos para novos públicos.</p></div><button className="button button-light" onClick={() => openRegistration("seller")}>Quero cadastrar minha loja <ArrowRight size={17} /></button><div className="banner-decoration">✳</div></section>
 
         <section className="how-section" id="como-funciona"><div className="section-heading centered"><span className="eyebrow">SIMPLES PARA TODO MUNDO</span><h2>Um espaço para quem cria e para quem procura.</h2></div><div className="how-grid"><div className="how-card"><span className="how-number">01</span><div className="how-icon"><Compass /></div><h3>Descubra gratuitamente</h3><p>Qualquer pessoa pode explorar produtos e lojas, sem cadastro obrigatório.</p></div><div className="how-card"><span className="how-number">02</span><div className="how-icon"><Store /></div><h3>Cadastre sua loja</h3><p>Informe os dados comerciais, localização, redes sociais e escolha um plano.</p></div><div className="how-card"><span className="how-number">03</span><div className="how-icon"><MessageCircle /></div><h3>Conecte-se diretamente</h3><p>Conheça o vendedor e fale com ele pelos canais oficiais da loja.</p></div></div></section>
-      </main>
+      </main>}
 
       <footer className="footer"><a className="brand footer-brand" href="#"><span className="brand-mark"><Sparkles size={18} /></span><span>marketing<span className="brand-accent">easy</span><small>DESCUBRA. CONECTE. VALORIZE.</small></span></a><span>Um lugar para boas ideias encontrarem seu público.</span><span>© 2026 MarketingEasy</span></footer>
 
       {notice && <div className="toast"><Check size={17} />{notice}<button onClick={() => setNotice("")} aria-label="Fechar aviso"><X size={15} /></button></div>}
 
       {showRegister && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowRegister(false); }}><section className="modal register-modal"><button className="modal-close" onClick={() => setShowRegister(false)} aria-label="Fechar"><X /></button><span className="eyebrow">FAÇA PARTE DO MARKETINGEASY</span><h2>{accountType === "seller" ? "Cadastro de loja" : "Cadastro de cliente"}</h2><p className="modal-intro">{accountType === "seller" ? "Preencha os dados da sua empresa, escolha um plano e informe como será feita a cobrança." : "O cadastro é opcional. Você pode continuar explorando sem criar uma conta."}</p>
-        <div className="account-switch"><button type="button" className={accountType === "customer" ? "active" : ""} onClick={() => setAccountType("customer")}>Cliente</button><button type="button" className={accountType === "seller" ? "active" : ""} onClick={() => setAccountType("seller")}>Loja / vendedor</button></div>
         <form onSubmit={register}>
+          {accountType === "customer" && <>
           <h3>Dados de acesso</h3>
           <label>Nome completo / responsável<input name="name" autoComplete="name" required placeholder="Seu nome" /></label>
           <div className="form-row"><label>E-mail<input name="email" type="email" autoComplete="email" required placeholder="voce@email.com" /></label><label>Senha<input name="password" type="password" minLength={8} autoComplete="new-password" required placeholder="Mínimo de 8 caracteres" /></label></div>
-          <div className="form-row"><label>Telefone<input name="phone" type="tel" required={accountType === "seller"} placeholder="(27) 99999-9999" /></label><label>{accountType === "seller" ? "CPF/CNPJ do responsável" : "CPF (opcional)"}<input name="taxId" placeholder="Documento" required={accountType === "seller"} /></label></div>
+          <div className="form-row"><label>Telefone<input name="phone" type="tel" placeholder="(27) 99999-9999" /></label><label>CPF (opcional)<input name="taxId" placeholder="000.000.000-00" inputMode="numeric" maxLength={14} /></label></div>
+          </>}
 
           {accountType === "customer" ? <>
             <h3>Endereço de entrega <small>(opcional)</small></h3>
@@ -275,6 +377,7 @@ export default function App() {
             <label>Complemento<input name="addressComplement" placeholder="Apartamento, bloco, referência..." /></label>
           </> : <>
             <h3>Dados da loja</h3>
+            <label>Telefone da loja<input name="phone" type="tel" required defaultValue={profile?.phone || ""} /></label>
             <label>Nome da loja<input name="storeName" required placeholder="Nome público da sua loja" /></label>
             <div className="form-row"><label>Identificador da loja<input name="storeSlug" required pattern="[a-zA-Z0-9-]+" title="Use somente letras sem acento, números e hífen." placeholder="minha-loja" /><small className="form-footnote">Use apenas letras sem acento, números e hífen. Esse identificador fará parte do endereço público da loja.</small></label><label>WhatsApp<input name="whatsApp" placeholder="5527999999999" /></label></div>
             <label>Descrição da loja<textarea name="storeDescription" rows={2} placeholder="Conte o que sua loja oferece..." /></label>
@@ -289,7 +392,7 @@ export default function App() {
             <label>Site (opcional)<input name="websiteUrl" type="url" placeholder="https://sualoja.com.br" /></label>
             <h3>Plano de pagamento</h3>
             <label>Escolha seu plano<select name="paymentPlan" required defaultValue="Essencial"><option>Essencial</option><option>Profissional</option><option>Premium</option></select></label>
-            <p className="form-footnote">Os valores e benefícios dos planos serão definidos antes de ativarmos a cobrança.</p>
+            <p className="form-footnote">O valor configurado será exibido na fatura do Asaas Sandbox.</p>
             <h3>Forma de pagamento</h3>
             <label>Como deseja pagar?<select name="paymentMethod" required defaultValue="Pix"><option>Pix</option><option>Cartão</option><option>Boleto</option></select></label>
             <h3>Dados para cobrança</h3>
@@ -297,9 +400,9 @@ export default function App() {
             <div className="form-row"><label>CPF/CNPJ de cobrança<input name="billingTaxId" required placeholder="Documento fiscal" /></label><label>E-mail de cobrança<input name="billingEmail" type="email" required placeholder="financeiro@email.com" /></label></div>
             <label>Endereço de cobrança<input name="billingAddress" required placeholder="Rua, número, bairro, cidade e UF" /></label>
             <label>CEP de cobrança<input name="billingPostalCode" placeholder="00000-000" /></label>
-            <p className="secure-note">Não informe número de cartão ou código de segurança neste formulário. O pagamento será processado futuramente por um provedor seguro.</p>
+            <p className="secure-note">Não informe número de cartão ou código de segurança neste formulário. O pagamento de teste é feito na página do Asaas Sandbox.</p>
           </>}
-          <button className="button button-primary submit-button" type="submit" disabled={submitting}>{submitting ? "Enviando..." : accountType === "seller" ? "Enviar cadastro da loja" : "Criar cadastro de cliente"}</button>
+          <button className="button button-primary submit-button" type="submit" disabled={submitting}>{submitting ? "Enviando..." : accountType === "seller" ? "Ir para o pagamento" : "Criar cadastro de cliente"}</button>
           <small className="form-footnote">Você pode navegar e visualizar anúncios sem cadastro.</small>
         </form></section></div>}
 

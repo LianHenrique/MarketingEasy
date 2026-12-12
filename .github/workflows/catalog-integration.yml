@@ -33,6 +33,8 @@ jobs:
       ASPNETCORE_URLS: http://127.0.0.1:5012
       ConnectionStrings__DefaultConnection: 'Server=127.0.0.1,1433;Database=MarketingEasyCatalogTest;User ID=sa;Password=CatalogTest_12345!;TrustServerCertificate=True'
       Jwt__Key: 'local-catalog-integration-test-key-only'
+      Jwt__Issuer: 'MarketingEasy.Integration'
+      Jwt__Audience: 'MarketingEasy.Integration'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -54,7 +56,8 @@ jobs:
           curl -fsS http://127.0.0.1:5012/health >/dev/null
           docker exec -i "$SQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'CatalogTest_12345!' -C -b -d MarketingEasyCatalogTest -i /dev/stdin <<'SQL'
           SET NOCOUNT ON;
-          DECLARE @owner uniqueidentifier = NEWID(), @inactiveOwner uniqueidentifier = NEWID();
+          DECLARE @owner uniqueidentifier = '10000000-0000-0000-0000-000000000001',
+                  @inactiveOwner uniqueidentifier = '10000000-0000-0000-0000-000000000002';
           DECLARE @store uniqueidentifier = NEWID(), @inactiveStore uniqueidentifier = NEWID();
           INSERT INTO Users (Id, Name, Email, PasswordHash, Role, CreatedAtUtc) VALUES
             (@owner, N'Teste', N'active@example.test', N'placeholder', N'Seller', SYSUTCDATETIME()),
@@ -75,9 +78,16 @@ jobs:
             (NEWID(), @store, N'Cartão', N'', N'Papelaria', 10, 1, SYSUTCDATETIME());
           SQL
           python3 - <<'PY'
+          import base64
+          import hashlib
+          import hmac
           import json
+          import os
+          import subprocess
+          import time
           from urllib.parse import urlencode
-          from urllib.request import urlopen
+          from urllib.error import HTTPError
+          from urllib.request import Request, urlopen
 
           def products(**params):
               url = 'http://127.0.0.1:5012/api/products?' + urlencode(params)
@@ -96,4 +106,82 @@ jobs:
           assert products(search='pao', category='Papelaria')['total'] == 0
           assert products(search='pao', page=2147483647)['items'] == []
           print('Busca, acentos, filtros, visibilidade e paginação passaram no SQL Server.')
+          def token(owner, role):
+              def segment(value):
+                  return base64.urlsafe_b64encode(value).rstrip(b'=')
+              claims = {
+                  'iss': os.environ['Jwt__Issuer'],
+                  'aud': os.environ['Jwt__Audience'],
+                  'exp': int(time.time()) + 120,
+                  'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier': owner,
+                  'http://schemas.microsoft.com/ws/2008/06/identity/claims/role': role,
+              }
+              unsigned = segment(b'{"alg":"HS256","typ":"JWT"}') + b'.' + segment(json.dumps(claims).encode())
+              signature = hmac.new(os.environ['Jwt__Key'].encode(), unsigned, hashlib.sha256).digest()
+              return (unsigned + b'.' + segment(signature)).decode()
+
+          def call(method, path='', auth=None, payload=None, base='/api/products'):
+              headers = {'Content-Type': 'application/json'}
+              if auth:
+                  headers['Authorization'] = 'Bearer ' + auth
+              body = None if payload is None else json.dumps(payload).encode()
+              req = Request('http://127.0.0.1:5012' + base + path, data=body, headers=headers, method=method)
+              try:
+                  with urlopen(req, timeout=10) as response:
+                      content = response.read()
+                      return response.status, json.loads(content) if content else None
+              except HTTPError as failure:
+                  return failure.code, None
+
+          owner_id = '10000000-0000-0000-0000-000000000001'
+          owner = token(owner_id, 'Seller')
+          other = token('10000000-0000-0000-0000-000000000002', 'Seller')
+          shopper = token(owner_id, 'Customer')
+          assert call('GET', '/mine')[0] == 401
+          assert call('GET', '/mine', shopper)[0] == 403
+          status, mine = call('GET', '/mine', owner)
+          assert status == 200 and len(mine['products']) == 27 and mine['isActive']
+          assert any(not item['isPublished'] for item in mine['products'])
+          status, inactive = call('GET', '/mine', other)
+          assert status == 200 and len(inactive['products']) == 1 and not inactive['isActive']
+          payload = {'name': 'Produto de teste', 'description': '', 'category': 'Casa', 'price': 12.34}
+          assert call('POST', auth=other, payload=payload)[0] == 409
+          status, created = call('POST', auth=owner, payload=payload)
+          assert status == 201
+          path = '/' + created['id']
+          payload['price'] = 21.43
+          assert call('PUT', path, other, payload)[0] == 404
+          assert call('DELETE', path, other)[0] == 404
+          assert call('PUT', path, owner, payload)[0] == 204
+          status, updated = call('GET', path)
+          assert status == 200 and updated['product']['price'] == 21.43
+          assert call('DELETE', path, owner)[0] == 204
+          assert call('GET', path)[0] == 404
+          print('Cadastro, edição, exclusão e isolamento entre lojas passaram no SQL Server.')
+          account = {'email': 'account@example.test', 'password': 'integration-test-password'}
+          registration = dict(account, name='Cliente de teste', accountType='customer', addressCity='Vitória', taxId='529.982.247-25')
+          status, _ = call('POST', '/register', payload=registration, base='/api/auth')
+          assert status == 200
+          status, session = call('POST', '/login', payload=account, base='/api/auth')
+          assert status == 200 and session['user']['role'] == 'Customer'
+          status, cpf_session = call('POST', '/login', payload=dict(cpf='52998224725', password=account['password']), base='/api/auth')
+          assert status == 200 and cpf_session['user']['email'] == account['email']
+          assert call('POST', '/register', payload=dict(registration, accountType='seller'), base='/api/auth')[0] == 409
+          status, profile = call('GET', '/me', session['token'], base='/api/auth')
+          assert status == 200 and profile['email'] == account['email'] and profile['addressCity'] == 'Vitória'
+          assert call('GET', '/me', base='/api/auth')[0] == 401
+          subprocess.run([
+              'docker', 'exec', os.environ['SQL_CONTAINER'], '/opt/mssql-tools18/bin/sqlcmd',
+              '-S', 'localhost', '-U', 'sa', '-P', 'CatalogTest_12345!', '-C', '-b',
+              '-d', 'MarketingEasyCatalogTest', '-Q',
+              "UPDATE Users SET PasswordHash = (SELECT PasswordHash FROM Users WHERE Email = 'account@example.test') WHERE Email = 'active@example.test';",
+          ], check=True)
+          seller_account = dict(account, email='active@example.test')
+          status, seller_session = call('POST', '/login', payload=seller_account, base='/api/auth')
+          assert status == 200 and seller_session['user']['role'] == 'Seller'
+          status, seller_profile = call('GET', '/me', seller_session['token'], base='/api/auth')
+          assert status == 200 and seller_profile['role'] == 'Seller'
+          assert call('GET', '/mine', seller_session['token'])[0] == 200
+          assert call('GET', '/mine', session['token'])[0] == 403
+          print('Login, perfis autenticados e permissões de cliente e lojista passaram.')
           PY

@@ -28,8 +28,7 @@ Em ambiente de desenvolvimento, a primeira execução cria o banco com `EnsureCr
 ## Cadastro e perfis
 
 - Cliente: cadastro opcional para navegar; se optar por criar conta, pode informar telefone, documento e endereço de entrega.
-- Loja: cadastro separado, com dados do responsável, nome e URL da loja, localização, telefone/WhatsApp, redes sociais, plano escolhido e dados de faturamento.
-- O cadastro de loja inicia com `SubscriptionStatus = PendingPayment` e `IsActive = false`. A loja só deve ser ativada após confirmação do pagamento pelo provedor.
+- Clientes podem solicitar uma loja pela mesma conta. A API cria a loja e libera as funções de lojista quando o pagamento é confirmado pelo Asaas Sandbox.
 - Dados de cartão não são coletados nem armazenados pela API. A integração futura deve usar checkout/tokenização de um provedor de pagamentos.
 
 ## Endpoints
@@ -42,7 +41,9 @@ Em ambiente de desenvolvimento, a primeira execução cria o banco com `EnsureCr
 | GET | /api/auth/me | Autenticado (retorna o perfil e endereço do próprio usuário) |
 | GET | /api/stores | Público (somente lojas ativas) |
 | GET | /api/stores/{slug} | Público (dados públicos, endereço e redes da loja) |
-| POST | /api/stores | Lojista |
+| GET | /api/stores/checkout | Conta autenticada em Development |
+| POST | /api/stores/checkout | Conta autenticada em Development |
+| POST | /api/stores/checkout/confirm | Conta autenticada em Development |
 | GET | /api/products | Público (somente anúncios ativos) |
 | GET | /api/products/{id} | Público (anúncio e dados do vendedor) |
 | POST | /api/products | Lojista com loja ativa |
@@ -65,13 +66,17 @@ Em ambiente de desenvolvimento, a primeira execução cria o banco com `EnsureCr
 }
 ```
 
-### Cadastro de loja
+### Abertura de loja em Sandbox
 
-Use `accountType: "seller"` e envie também os campos comerciais, endereço da loja, links sociais, `paymentPlan` (`Essencial`, `Profissional` ou `Premium`) e dados de cobrança (`billingName`, `billingTaxId`, `billingEmail`, `billingAddress`). O cadastro armazena a escolha do plano, mas ainda não inicia cobrança.
+Em uma base existente, aplique primeiro [o script da tabela de solicitações](Data/sql/001-store-checkouts.sql) ao banco local. Em uma base nova, o EF cria a tabela na inicialização.
+
+Configure a chave Sandbox em `Asaas:ApiKey` e o preço avulso de cada plano em `Asaas:Plans:Essencial`, `Asaas:Plans:Profissional` e `Asaas:Plans:Premium`, usando configuração local ou variáveis de ambiente. Entre como cliente, escolha **Abrir minha loja**, pague na fatura de teste e retorne a **Minha conta** para verificar o pagamento.
+
+O login aceita `email` ou `cpf` junto com `password`. Se o CPF estiver associado a mais de uma conta, use o e-mail.
 
 ## Limitações desta etapa
 
-- Os planos estão cadastrados como opções, mas valores, benefícios, recorrência, checkout e comissão ainda precisam ser definidos e integrados.
-- Não existe integração com gateway, webhook ou ativação automática da loja após pagamento.
+- O Sandbox usa a cobrança avulsa configurada para cada plano. Benefícios, recorrência e comissão ainda precisam ser definidos.
+- A abertura de loja está disponível em Development e consulta o pagamento diretamente no Asaas Sandbox quando o cliente escolhe **Verificar pagamento**. O fluxo de assinatura recorrente e webhooks continua pendente.
 - O frontend consulta anúncios publicados por lojas ativas com paginação, filtro de categoria e busca sem distinção de acentos. Ao abrir um anúncio, consulta os dados públicos da loja pela API.
 - Upload real de imagens, migrations, testes automatizados, moderação e painel administrativo ainda faltam.

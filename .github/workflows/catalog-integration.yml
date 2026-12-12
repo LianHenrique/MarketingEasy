@@ -159,11 +159,14 @@ jobs:
           assert call('GET', path)[0] == 404
           print('Cadastro, edição, exclusão e isolamento entre lojas passaram no SQL Server.')
           account = {'email': 'account@example.test', 'password': 'integration-test-password'}
-          registration = dict(account, name='Cliente de teste', accountType='customer', addressCity='Vitória')
+          registration = dict(account, name='Cliente de teste', accountType='customer', addressCity='Vitória', taxId='529.982.247-25')
           status, _ = call('POST', '/register', payload=registration, base='/api/auth')
           assert status == 200
           status, session = call('POST', '/login', payload=account, base='/api/auth')
           assert status == 200 and session['user']['role'] == 'Customer'
+          status, cpf_session = call('POST', '/login', payload=dict(cpf='52998224725', password=account['password']), base='/api/auth')
+          assert status == 200 and cpf_session['user']['email'] == account['email']
+          assert call('POST', '/register', payload=dict(registration, accountType='seller'), base='/api/auth')[0] == 409
           status, profile = call('GET', '/me', session['token'], base='/api/auth')
           assert status == 200 and profile['email'] == account['email'] and profile['addressCity'] == 'Vitória'
           assert call('GET', '/me', base='/api/auth')[0] == 401

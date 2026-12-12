@@ -21,34 +21,19 @@ public sealed class AuthController(MarketingEasyDbContext db, ITokenService toke
             return BadRequest(new { message = "Informe nome, e-mail e senha com pelo menos 8 caracteres." });
 
         var isSeller = request.AccountType?.Trim().Equals("seller", StringComparison.OrdinalIgnoreCase) == true;
+        if (isSeller)
+            return Conflict(new { message = "Entre com uma conta de cliente e conclua o pagamento para abrir a loja." });
+
         var email = request.Email.Trim().ToLowerInvariant();
         if (await db.Users.AnyAsync(user => user.Email == email))
             return Conflict(new { message = "Este e-mail já está cadastrado." });
-
-        if (isSeller)
-        {
-            var validPlans = new[] { "Essencial", "Profissional", "Premium" };
-            if (string.IsNullOrWhiteSpace(request.StoreName) || string.IsNullOrWhiteSpace(request.StoreSlug) ||
-                string.IsNullOrWhiteSpace(request.TaxId) || string.IsNullOrWhiteSpace(request.Phone) ||
-                string.IsNullOrWhiteSpace(request.AddressStreet) || string.IsNullOrWhiteSpace(request.AddressCity) ||
-                string.IsNullOrWhiteSpace(request.AddressState) || string.IsNullOrWhiteSpace(request.AddressPostalCode) ||
-                string.IsNullOrWhiteSpace(request.PaymentPlan) || !validPlans.Contains(request.PaymentPlan, StringComparer.OrdinalIgnoreCase) ||
-                string.IsNullOrWhiteSpace(request.BillingName) || string.IsNullOrWhiteSpace(request.BillingTaxId) ||
-                string.IsNullOrWhiteSpace(request.BillingEmail) || string.IsNullOrWhiteSpace(request.BillingAddress) ||
-                string.IsNullOrWhiteSpace(request.PaymentMethod) || !new[] { "Cartão", "Pix", "Boleto" }.Contains(request.PaymentMethod, StringComparer.OrdinalIgnoreCase))
-                return BadRequest(new { message = "Preencha os dados comerciais, localização, plano e informações de cobrança da loja." });
-
-            var slug = request.StoreSlug.Trim().ToLowerInvariant();
-            if (await db.Stores.AnyAsync(store => store.Slug == slug))
-                return Conflict(new { message = "Este endereço de loja já está em uso." });
-        }
 
         var user = new User
         {
             Name = request.Name.Trim(),
             Email = email,
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
-            Role = isSeller ? "Seller" : "Customer",
+            Role = "Customer",
             Phone = request.Phone?.Trim(),
             TaxId = request.TaxId?.Trim(),
             AddressStreet = request.AddressStreet?.Trim(),
@@ -61,39 +46,6 @@ public sealed class AuthController(MarketingEasyDbContext db, ITokenService toke
         };
         db.Users.Add(user);
 
-        if (isSeller)
-        {
-            db.Stores.Add(new Store
-            {
-                Owner = user,
-                Name = request.StoreName!.Trim(),
-                Slug = request.StoreSlug!.Trim().ToLowerInvariant(),
-                Description = request.StoreDescription?.Trim() ?? "",
-                Phone = request.Phone?.Trim(),
-                WhatsApp = request.WhatsApp?.Trim(),
-                InstagramUrl = request.InstagramUrl?.Trim(),
-                FacebookUrl = request.FacebookUrl?.Trim(),
-                TikTokUrl = request.TikTokUrl?.Trim(),
-                WebsiteUrl = request.WebsiteUrl?.Trim(),
-                AddressStreet = request.AddressStreet?.Trim(),
-                AddressNumber = request.AddressNumber?.Trim(),
-                AddressComplement = request.AddressComplement?.Trim(),
-                AddressDistrict = request.AddressDistrict?.Trim(),
-                AddressCity = request.AddressCity?.Trim(),
-                AddressState = request.AddressState?.Trim(),
-                AddressPostalCode = request.AddressPostalCode?.Trim(),
-                BillingName = request.BillingName?.Trim(),
-                BillingTaxId = request.BillingTaxId?.Trim(),
-                BillingEmail = request.BillingEmail?.Trim(),
-                BillingPostalCode = request.BillingPostalCode?.Trim(),
-                BillingAddress = request.BillingAddress?.Trim(),
-                PaymentPlan = request.PaymentPlan,
-                PaymentMethod = request.PaymentMethod,
-                SubscriptionStatus = "PendingPayment",
-                IsActive = false
-            });
-        }
-
         await db.SaveChangesAsync();
         var expires = DateTime.UtcNow.AddMinutes(configuration.GetValue<int>("Jwt:ExpiresMinutes", 60));
         return Ok(new AuthResponse(tokens.CreateToken(user), expires, new UserResponse(user.Id, user.Name, user.Email, user.Role)));
@@ -103,10 +55,30 @@ public sealed class AuthController(MarketingEasyDbContext db, ITokenService toke
     [HttpPost("login")]
     public async Task<ActionResult<AuthResponse>> Login(LoginRequest request)
     {
-        var email = request.Email.Trim().ToLowerInvariant();
-        var user = await db.Users.SingleOrDefaultAsync(item => item.Email == email);
+        if (string.IsNullOrWhiteSpace(request.Password) ||
+            string.IsNullOrWhiteSpace(request.Email) == string.IsNullOrWhiteSpace(request.Cpf))
+            return BadRequest(new { message = "Informe um e-mail ou CPF e a senha." });
+
+        User? user;
+        if (!string.IsNullOrWhiteSpace(request.Cpf))
+        {
+            var cpf = request.Cpf.Trim().Replace(".", "").Replace("-", "").Replace(" ", "");
+            if (cpf.Length != 11 || !cpf.All(char.IsAsciiDigit))
+                return BadRequest(new { message = "Informe um CPF com 11 dígitos." });
+
+            var matches = await db.Users.Where(item => item.TaxId != null &&
+                    item.TaxId.Replace(".", "").Replace("-", "").Replace(" ", "") == cpf)
+                .Take(2).ToListAsync();
+            user = matches.Count == 1 ? matches[0] : null;
+        }
+        else
+        {
+            var email = request.Email!.Trim().ToLowerInvariant();
+            user = await db.Users.SingleOrDefaultAsync(item => item.Email == email);
+        }
+
         if (user is null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
-            return Unauthorized(new { message = "E-mail ou senha inválidos." });
+            return Unauthorized(new { message = "Dados de acesso inválidos. Se usou CPF, tente com seu e-mail." });
 
         var expires = DateTime.UtcNow.AddMinutes(configuration.GetValue<int>("Jwt:ExpiresMinutes", 60));
         return Ok(new AuthResponse(tokens.CreateToken(user), expires, new UserResponse(user.Id, user.Name, user.Email, user.Role)));

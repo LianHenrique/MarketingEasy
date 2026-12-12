@@ -42,17 +42,6 @@ public sealed class StoresController(MarketingEasyDbContext db) : ControllerBase
 
     [Authorize(Roles = "Seller")]
     [HttpPost]
-    public async Task<ActionResult> Create(CreateStoreRequest request)
-    {
-        var ownerId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        if (await db.Stores.AnyAsync(store => store.OwnerId == ownerId))
-            return Conflict(new { message = "Esta conta já possui uma loja." });
-        var slug = request.Slug.Trim().ToLowerInvariant();
-        if (await db.Stores.AnyAsync(store => store.Slug == slug))
-            return Conflict(new { message = "Este endereço de loja já está em uso." });
-        var store = new Store { OwnerId = ownerId, Name = request.Name.Trim(), Slug = slug, Description = request.Description.Trim(), LogoUrl = request.LogoUrl, IsActive = false, SubscriptionStatus = "PendingPayment" };
-        db.Stores.Add(store);
-        await db.SaveChangesAsync();
-        return CreatedAtAction(nameof(Get), new { slug = store.Slug }, new { store.Id, store.Name, store.Slug, store.Description, store.LogoUrl });
-    }
+    public IActionResult Create() =>
+        Conflict(new { message = "A loja é criada após a confirmação do pagamento." });
 }

@@ -83,6 +83,7 @@ jobs:
           import hmac
           import json
           import os
+          import subprocess
           import time
           from urllib.parse import urlencode
           from urllib.error import HTTPError
@@ -119,12 +120,12 @@ jobs:
               signature = hmac.new(os.environ['Jwt__Key'].encode(), unsigned, hashlib.sha256).digest()
               return (unsigned + b'.' + segment(signature)).decode()
 
-          def call(method, path='', auth=None, payload=None):
+          def call(method, path='', auth=None, payload=None, base='/api/products'):
               headers = {'Content-Type': 'application/json'}
               if auth:
                   headers['Authorization'] = 'Bearer ' + auth
               body = None if payload is None else json.dumps(payload).encode()
-              req = Request('http://127.0.0.1:5012/api/products' + path, data=body, headers=headers, method=method)
+              req = Request('http://127.0.0.1:5012' + base + path, data=body, headers=headers, method=method)
               try:
                   with urlopen(req, timeout=10) as response:
                       content = response.read()
@@ -157,4 +158,27 @@ jobs:
           assert call('DELETE', path, owner)[0] == 204
           assert call('GET', path)[0] == 404
           print('Cadastro, edição, exclusão e isolamento entre lojas passaram no SQL Server.')
+          account = {'email': 'account@example.test', 'password': 'integration-test-password'}
+          registration = dict(account, name='Cliente de teste', accountType='customer', addressCity='Vitória')
+          status, _ = call('POST', '/register', payload=registration, base='/api/auth')
+          assert status == 200
+          status, session = call('POST', '/login', payload=account, base='/api/auth')
+          assert status == 200 and session['user']['role'] == 'Customer'
+          status, profile = call('GET', '/me', session['token'], base='/api/auth')
+          assert status == 200 and profile['email'] == account['email'] and profile['addressCity'] == 'Vitória'
+          assert call('GET', '/me', base='/api/auth')[0] == 401
+          subprocess.run([
+              'docker', 'exec', os.environ['SQL_CONTAINER'], '/opt/mssql-tools18/bin/sqlcmd',
+              '-S', 'localhost', '-U', 'sa', '-P', 'CatalogTest_12345!', '-C', '-b',
+              '-d', 'MarketingEasyCatalogTest', '-Q',
+              "UPDATE Users SET PasswordHash = (SELECT PasswordHash FROM Users WHERE Email = 'account@example.test') WHERE Email = 'active@example.test';",
+          ], check=True)
+          seller_account = dict(account, email='active@example.test')
+          status, seller_session = call('POST', '/login', payload=seller_account, base='/api/auth')
+          assert status == 200 and seller_session['user']['role'] == 'Seller'
+          status, seller_profile = call('GET', '/me', seller_session['token'], base='/api/auth')
+          assert status == 200 and seller_profile['role'] == 'Seller'
+          assert call('GET', '/mine', seller_session['token'])[0] == 200
+          assert call('GET', '/mine', session['token'])[0] == 403
+          print('Login, perfis autenticados e permissões de cliente e lojista passaram.')
           PY

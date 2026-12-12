@@ -1,7 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Plus, Store } from "lucide-react";
-
-const tokenKey = "marketingeasy_seller_token";
+import { Plus } from "lucide-react";
 
 type ShopProduct = {
   id: string;
@@ -20,17 +18,18 @@ async function responseError(response: Response, fallback: string) {
   return new Error(body?.message || fallback);
 }
 
-export default function SellerProducts({ apiUrl, categories, money, onCatalogChange }: {
+export default function SellerProducts({ apiUrl, token, onSessionExpired, categories, money, onCatalogChange }: {
+  token: string;
+  onSessionExpired: () => void;
   apiUrl: string;
   categories: string[];
   money: (price: number) => string;
   onCatalogChange: () => void;
 }) {
-  const [token, setToken] = useState(() => localStorage.getItem(tokenKey) || "");
   const [catalog, setCatalog] = useState<ShopCatalog | null>(null);
   const [editor, setEditor] = useState<ShopProduct | "new" | null>(null);
   const [revision, setRevision] = useState(0);
-  const [loading, setLoading] = useState(Boolean(token));
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -46,9 +45,8 @@ export default function SellerProducts({ apiUrl, categories, money, onCatalogCha
           signal: controller.signal,
         });
         if (response.status === 401 || response.status === 403) {
-          localStorage.removeItem(tokenKey);
-          setToken("");
-          setEditor(null);
+          onSessionExpired();
+          return;
           throw new Error("Entre novamente com sua conta de lojista.");
         }
         if (!response.ok) throw await responseError(response, "Não foi possível carregar seus produtos.");
@@ -65,30 +63,6 @@ export default function SellerProducts({ apiUrl, categories, money, onCatalogCha
     return () => controller.abort();
   }, [apiUrl, revision, token]);
 
-  async function login(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    setError("");
-    setBusy(true);
-    try {
-      const response = await fetch(`${apiUrl}/api/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: form.get("email"), password: form.get("password") }),
-      });
-      if (!response.ok) throw await responseError(response, "Não foi possível entrar.");
-      const result = await response.json();
-      if (result.user?.role !== "Seller" || !result.token) throw new Error("Use uma conta de lojista para entrar.");
-      localStorage.setItem(tokenKey, result.token);
-      setLoading(true);
-      setToken(result.token);
-    } catch (failure) {
-      setError((failure as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function changeProduct(method: "POST" | "PUT" | "DELETE", id?: string, body?: object) {
     setBusy(true);
     setError("");
@@ -100,11 +74,8 @@ export default function SellerProducts({ apiUrl, categories, money, onCatalogCha
         body: body ? JSON.stringify(body) : undefined,
       });
       if (response.status === 401 || response.status === 403) {
-        localStorage.removeItem(tokenKey);
-        setToken("");
-        setCatalog(null);
-        setEditor(null);
-        throw new Error("Entre novamente com sua conta de lojista.");
+        onSessionExpired();
+        return;
       }
       if (!response.ok) throw await responseError(response, "Não foi possível concluir a alteração.");
       setEditor(null);
@@ -138,27 +109,12 @@ export default function SellerProducts({ apiUrl, categories, money, onCatalogCha
   return (
     <main className="seller-workspace">
       <div className="section-heading">
-        <div><h1>{token ? "Meus produtos" : "Área da loja"}</h1>{token && catalog && <p>{catalog.name}</p>}</div>
-        {token && <button className="button button-ghost" disabled={busy} onClick={() => {
-          localStorage.removeItem(tokenKey);
-          setToken("");
-          setCatalog(null);
-          setEditor(null);
-          setLoading(false);
-          setMessage("");
-          setError("");
-        }}>Sair</button>}
+        <div><h1>Meus produtos</h1>{catalog && <p>{catalog.name}</p>}</div>
       </div>
 
       {error && <p role="alert" className="seller-error">{error}</p>}
       {message && <p role="status">{message}</p>}
-      {!apiUrl ? <p>A API da loja está indisponível.</p> : !token ? (
-        <form className="seller-form" onSubmit={login}>
-          <label>E-mail da conta<input name="email" type="email" autoComplete="username" required /></label>
-          <label>Senha<input name="password" type="password" autoComplete="current-password" required /></label>
-          <button className="button button-primary" disabled={busy}><Store size={17} /> {busy ? "Entrando…" : "Entrar como lojista"}</button>
-        </form>
-      ) : loading ? <p role="status">Carregando produtos…</p> : !catalog ? (
+      {loading ? <p role="status">Carregando produtos…</p> : !catalog ? (
         <button className="button button-ghost" onClick={() => {
           setError("");
           setLoading(true);

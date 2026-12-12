@@ -44,3 +44,7 @@
 .seller-error,.seller-delete{color:#9a2a2a}
 .seller-empty{margin-top:20px}
 @media(max-width:600px){.seller-products li{grid-template-columns:1fr auto}.seller-products .seller-product-actions{grid-column:1/-1}}
+
+.account-details{display:grid;gap:14px;max-width:580px;margin:0 0 24px;padding:20px;border:1px solid var(--line);border-radius:12px;background:white}
+.account-details dt{font-weight:700}
+.account-details dd{margin:4px 0 0;color:var(--muted);overflow-wrap:anywhere}

@@ -1,3 +1,4 @@
+import SellerProducts from "./SellerProducts";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   ArrowRight, BadgeCheck, Bookmark, Check, Compass, Facebook, Globe, Heart,
@@ -44,6 +45,7 @@ export default function App() {
   const [accountType, setAccountType] = useState<"customer" | "seller">("customer");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [selectedSeller, setSelectedSeller] = useState<SellerInfo | null>(null);
+  const [showSellerProducts, setShowSellerProducts] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -178,18 +180,19 @@ export default function App() {
       <header className="topbar">
         <a className="brand" href="#" aria-label="MarketingEasy início"><span className="brand-mark"><Sparkles size={20} /></span><span>marketing<span className="brand-accent">easy</span><small>DESCUBRA. CONECTE. VALORIZE.</small></span></a>
         <nav className={mobileMenu ? "main-nav open" : "main-nav"}>
-          <a className="nav-link active" href="#explorar"><Compass size={17} /> Explorar</a>
-          <a className="nav-link" href="#lojas"><Store size={17} /> Para lojas</a>
-          <a className="nav-link" href="#como-funciona">Como funciona</a>
+          <a className="nav-link active" href="#explorar" onClick={() => setShowSellerProducts(false)}><Compass size={17} /> Explorar</a>
+          <a className="nav-link" href="#lojas" onClick={() => setShowSellerProducts(false)}><Store size={17} /> Para lojas</a>
+          <a className="nav-link" href="#como-funciona" onClick={() => setShowSellerProducts(false)}>Como funciona</a>
         </nav>
         <div className="top-actions">
+          <button className="button button-ghost" aria-pressed={showSellerProducts} onClick={() => { setShowSellerProducts(!showSellerProducts); setMobileMenu(false); }}><Store size={17} /> {showSellerProducts ? "Voltar ao catálogo" : "Área da loja"}</button>
           <button className="button button-ghost login-button" onClick={() => openRegistration("customer")}>Cadastro de cliente</button>
           <button className="button button-primary" onClick={() => openRegistration("seller")}><Plus size={17} /> Cadastrar loja</button>
         </div>
         <button className="icon-button mobile-toggle" aria-label="Abrir menu" onClick={() => setMobileMenu(!mobileMenu)}><Menu /></button>
       </header>
 
-      <main>
+      {showSellerProducts ? <SellerProducts apiUrl={API_URL} categories={categories.slice(1)} money={money} onCatalogChange={() => setCatalogAttempt((attempt) => attempt + 1)} /> : <main>
         <section className="hero" id="explorar">
           <div className="hero-copy">
             <span className="eyebrow"><span className="eyebrow-dot" /> UM UNIVERSO DE POSSIBILIDADES</span>
@@ -253,7 +256,7 @@ export default function App() {
         <section className="seller-banner" id="lojas"><div className="seller-icon"><Store size={25} /></div><div><span className="eyebrow">SUA MARCA TEM ESPAÇO AQUI</span><h2>Você cria. O mundo descobre.</h2><p>Cadastre sua loja, escolha seu plano e apresente seus produtos para novos públicos.</p></div><button className="button button-light" onClick={() => openRegistration("seller")}>Quero cadastrar minha loja <ArrowRight size={17} /></button><div className="banner-decoration">✳</div></section>
 
         <section className="how-section" id="como-funciona"><div className="section-heading centered"><span className="eyebrow">SIMPLES PARA TODO MUNDO</span><h2>Um espaço para quem cria e para quem procura.</h2></div><div className="how-grid"><div className="how-card"><span className="how-number">01</span><div className="how-icon"><Compass /></div><h3>Descubra gratuitamente</h3><p>Qualquer pessoa pode explorar produtos e lojas, sem cadastro obrigatório.</p></div><div className="how-card"><span className="how-number">02</span><div className="how-icon"><Store /></div><h3>Cadastre sua loja</h3><p>Informe os dados comerciais, localização, redes sociais e escolha um plano.</p></div><div className="how-card"><span className="how-number">03</span><div className="how-icon"><MessageCircle /></div><h3>Conecte-se diretamente</h3><p>Conheça o vendedor e fale com ele pelos canais oficiais da loja.</p></div></div></section>
-      </main>
+      </main>}
 
       <footer className="footer"><a className="brand footer-brand" href="#"><span className="brand-mark"><Sparkles size={18} /></span><span>marketing<span className="brand-accent">easy</span><small>DESCUBRA. CONECTE. VALORIZE.</small></span></a><span>Um lugar para boas ideias encontrarem seu público.</span><span>© 2026 MarketingEasy</span></footer>
 

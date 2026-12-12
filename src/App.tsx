@@ -1,3 +1,4 @@
+import AccountPage, { type AccountProfile } from "./AccountPage";
 import SellerProducts from "./SellerProducts";
 import { useEffect, useState, type FormEvent } from "react";
 import {
@@ -49,6 +50,85 @@ export default function App() {
   const [mobileMenu, setMobileMenu] = useState(false);
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  const [token, setToken] = useState(() => localStorage.getItem("marketingeasy_token") || localStorage.getItem("marketingeasy_seller_token") || "");
+  const [profile, setProfile] = useState<AccountProfile | null>(null);
+  const [checkingAccount, setCheckingAccount] = useState(Boolean(token));
+  const [profileError, setProfileError] = useState("");
+  const [profileAttempt, setProfileAttempt] = useState(0);
+  const [showAccount, setShowAccount] = useState(false);
+
+  function endSession() {
+    localStorage.removeItem("marketingeasy_token");
+    localStorage.removeItem("marketingeasy_seller_token");
+    localStorage.removeItem("marketingeasy_user");
+    setToken("");
+    setProfile(null);
+    setCheckingAccount(false);
+    setProfileError("");
+    setShowSellerProducts(false);
+  }
+
+  function startSession(nextToken: string) {
+    localStorage.setItem("marketingeasy_token", nextToken);
+    localStorage.removeItem("marketingeasy_seller_token");
+    localStorage.removeItem("marketingeasy_user");
+    setProfile(null);
+    setProfileError("");
+    setCheckingAccount(true);
+    setToken(nextToken);
+    setProfileAttempt((attempt) => attempt + 1);
+  }
+
+  useEffect(() => {
+    if (!token) return;
+    if (!API_URL) {
+      setProfileError("A API de contas está indisponível.");
+      setCheckingAccount(false);
+      return;
+    }
+    const controller = new AbortController();
+
+    async function loadProfile() {
+      try {
+        const response = await fetch(`${API_URL}/api/auth/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        if (response.status === 401 || response.status === 404) {
+          endSession();
+          return;
+        }
+        if (!response.ok) throw new Error("Não foi possível carregar sua conta.");
+        const result: AccountProfile = await response.json();
+        if (!controller.signal.aborted) setProfile(result);
+      } catch {
+        if (!controller.signal.aborted) setProfileError("Não foi possível carregar sua conta.");
+      } finally {
+        if (!controller.signal.aborted) setCheckingAccount(false);
+      }
+    }
+
+    void loadProfile();
+    return () => controller.abort();
+  }, [token, profileAttempt]);
+
+  const openAccount = () => {
+    setShowSellerProducts(false);
+    setShowAccount(true);
+    setMobileMenu(false);
+  };
+  const openProducts = () => {
+    setShowAccount(false);
+    setShowSellerProducts(true);
+    setMobileMenu(false);
+  };
+  const openCatalog = () => {
+    setShowSellerProducts(false);
+    setShowAccount(false);
+  };
+
 
   useEffect(() => {
     if (!API_URL) return;
@@ -138,10 +218,7 @@ export default function App() {
         throw new Error(result.message || validationErrors || "Não foi possível concluir o cadastro.");
       }
 
-      if (result.token) {
-        localStorage.setItem("marketingeasy_token", result.token);
-        localStorage.setItem("marketingeasy_user", JSON.stringify(result.user ?? {}));
-      }
+      if (typeof result.token === "string") startSession(result.token);
 
       setShowRegister(false);
       setNotice(accountType === "seller"
@@ -178,21 +255,22 @@ export default function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <a className="brand" href="#" aria-label="MarketingEasy início"><span className="brand-mark"><Sparkles size={20} /></span><span>marketing<span className="brand-accent">easy</span><small>DESCUBRA. CONECTE. VALORIZE.</small></span></a>
+        <a className="brand" href="#" onClick={openCatalog} aria-label="MarketingEasy início"><span className="brand-mark"><Sparkles size={20} /></span><span>marketing<span className="brand-accent">easy</span><small>DESCUBRA. CONECTE. VALORIZE.</small></span></a>
         <nav className={mobileMenu ? "main-nav open" : "main-nav"}>
-          <a className="nav-link active" href="#explorar" onClick={() => setShowSellerProducts(false)}><Compass size={17} /> Explorar</a>
-          <a className="nav-link" href="#lojas" onClick={() => setShowSellerProducts(false)}><Store size={17} /> Para lojas</a>
-          <a className="nav-link" href="#como-funciona" onClick={() => setShowSellerProducts(false)}>Como funciona</a>
+          <a className="nav-link active" href="#explorar" onClick={openCatalog}><Compass size={17} /> Explorar</a>
+          <a className="nav-link" href="#lojas" onClick={openCatalog}><Store size={17} /> Para lojas</a>
+          <a className="nav-link" href="#como-funciona" onClick={openCatalog}>Como funciona</a>
         </nav>
         <div className="top-actions">
-          <button className="button button-ghost" aria-pressed={showSellerProducts} onClick={() => { setShowSellerProducts(!showSellerProducts); setMobileMenu(false); }}><Store size={17} /> {showSellerProducts ? "Voltar ao catálogo" : "Área da loja"}</button>
+          <button className="button button-ghost" aria-pressed={showAccount} onClick={openAccount}>{token ? "Minha conta" : "Entrar"}</button>
+          {profile?.role === "Seller" && <button className="button button-ghost" aria-pressed={showSellerProducts} onClick={openProducts}><Store size={17} /> Meus produtos</button>}
           <button className="button button-ghost login-button" onClick={() => openRegistration("customer")}>Cadastro de cliente</button>
           <button className="button button-primary" onClick={() => openRegistration("seller")}><Plus size={17} /> Cadastrar loja</button>
         </div>
         <button className="icon-button mobile-toggle" aria-label="Abrir menu" onClick={() => setMobileMenu(!mobileMenu)}><Menu /></button>
       </header>
 
-      {showSellerProducts ? <SellerProducts apiUrl={API_URL} categories={categories.slice(1)} money={money} onCatalogChange={() => setCatalogAttempt((attempt) => attempt + 1)} /> : <main>
+      {showAccount ? <AccountPage apiUrl={API_URL} profile={profile} checking={checkingAccount} profileError={profileError} onLogin={startSession} onLogout={endSession} onRetry={() => { setProfileError(""); setCheckingAccount(true); setProfileAttempt((attempt) => attempt + 1); }} onProducts={openProducts} /> : showSellerProducts && profile?.role === "Seller" ? <SellerProducts token={token} onSessionExpired={() => { endSession(); openAccount(); }} apiUrl={API_URL} categories={categories.slice(1)} money={money} onCatalogChange={() => setCatalogAttempt((attempt) => attempt + 1)} /> : <main>
         <section className="hero" id="explorar">
           <div className="hero-copy">
             <span className="eyebrow"><span className="eyebrow-dot" /> UM UNIVERSO DE POSSIBILIDADES</span>
